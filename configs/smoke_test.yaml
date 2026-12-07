@@ -1,0 +1,39 @@
+# A 5-10 minute end-to-end check that your environment, cache and Slurm setup work.
+# Small model, 64 examples, 10 steps. Use it before you queue a long job:
+#   python fetch.py config configs/smoke_test.yaml   # login node
+#   sbatch train.slurm configs/smoke_test.yaml
+
+model:
+  name: Qwen/Qwen2-VL-2B-Instruct
+  quantization: 4bit
+
+data:
+  source: hub
+  name: HuggingFaceM4/ChartQA
+  train_split: train[:64]
+  eval_split: val[:16]
+  test_split: test[:16]
+  image_column: image
+  prompt_column: query
+  response_column: label
+  system_prompt: Answer the question about the chart with a single word, number, or short phrase.
+
+lora:
+  r: 8
+  alpha: 16
+  target_modules: [q_proj, v_proj]
+
+training:
+  output_dir: outputs/smoke_test
+  max_steps: 10
+  per_device_train_batch_size: 2
+  per_device_eval_batch_size: 2
+  gradient_accumulation_steps: 2
+  learning_rate: 2.0e-4
+  logging_steps: 1
+  eval_strategy: steps
+  eval_steps: 5
+  save_strategy: "no"
+
+predict:
+  max_new_tokens: 32

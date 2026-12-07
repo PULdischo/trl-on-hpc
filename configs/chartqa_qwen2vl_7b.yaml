@@ -1,0 +1,62 @@
+# Reproduces the Hugging Face cookbook "Fine-Tuning a Vision Language Model
+# (Qwen2-VL-7B) with the Hugging Face Ecosystem (TRL)":
+# https://huggingface.co/learn/cookbook/en/fine_tuning_vlm_trl
+#
+# QLoRA on 10% of ChartQA. Needs one 80 GB GPU for about 2-3 hours.
+# On Della: add `#SBATCH --constraint=gpu80` to train.slurm.
+
+model:
+  name: Qwen/Qwen2-VL-7B-Instruct
+  quantization: 4bit           # none | 4bit | 8bit   (4bit = QLoRA)
+  attn_implementation: sdpa    # or flash_attention_2 if you installed flash-attn
+
+data:
+  source: hub
+  name: HuggingFaceM4/ChartQA
+  train_split: train[:10%]     # the cookbook trains on 10% of each split
+  eval_split: val[:10%]
+  test_split: test[:10%]
+  image_column: image
+  prompt_column: query
+  response_column: label       # a list in ChartQA; the first answer is used
+  system_prompt: >-
+    You are a Vision Language Model specialized in interpreting visual data from chart images.
+    Your task is to analyze the provided chart image and respond to queries with concise answers,
+    usually a single word, number, or short phrase.
+    The charts include a variety of types (e.g., line charts, bar charts) and contain colors, labels, and text.
+    Focus on delivering accurate, succinct information based on the visual chart provided.
+    Avoid additional explanation unless absolutely necessary.
+
+lora:
+  r: 8
+  alpha: 16
+  dropout: 0.05
+  target_modules: [q_proj, v_proj]
+
+# Everything here is passed straight to trl.SFTConfig / transformers.TrainingArguments.
+training:
+  output_dir: outputs/chartqa_qwen2vl_7b
+  num_train_epochs: 3
+  per_device_train_batch_size: 4
+  per_device_eval_batch_size: 4
+  gradient_accumulation_steps: 8
+  optim: adamw_torch_fused
+  learning_rate: 2.0e-4
+  lr_scheduler_type: constant
+  warmup_ratio: 0.03
+  max_grad_norm: 0.3
+  logging_steps: 10
+  eval_strategy: steps
+  eval_steps: 10
+  save_strategy: steps
+  save_steps: 20
+  save_total_limit: 2
+  load_best_model_at_end: true
+  metric_for_best_model: eval_loss
+  greater_is_better: false
+  tf32: true
+  dataloader_num_workers: 4
+  report_to: none              # compute nodes are offline; see README for wandb offline mode
+
+predict:
+  max_new_tokens: 64

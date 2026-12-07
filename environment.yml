@@ -1,0 +1,26 @@
+# conda environment for trl-on-hpc. Created by setup.sh:
+#   conda env create -f environment.yml
+# Versions are pinned to a combination tested on Della (Dec 2026). The VLM
+# fine-tuning stack changes quickly; upgrade on purpose, and re-run the smoke test.
+name: trl
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pip
+  - pip:
+      - torch==2.15.0            # bundles its own CUDA 13.2 runtime: no cudatoolkit module needed
+      - torchvision==0.29.2
+      - transformers==5.27.0
+      - trl==1.19.0
+      - peft==0.22.0
+      - accelerate==1.16.0
+      - bitsandbytes==0.50.2     # 4-bit / 8-bit quantization (QLoRA)
+      - datasets==5.2.0
+      - huggingface_hub==2.6.0
+      - pillow==13.0.0
+      - pillow-heif              # open iPhone .heic photos
+      - rapidfuzz                # fast character error rate in predict.py
+      - pyyaml==6.0.4
+      - typer==0.29.3
+      - tqdm==4.70.1

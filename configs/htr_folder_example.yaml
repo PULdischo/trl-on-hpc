@@ -1,0 +1,45 @@
+# Fine-tune on YOUR OWN images: e.g. handwritten letters, archival documents,
+# museum objects, maps. Put your data in a folder (see README, "Use your own data").
+#
+# The default layout is the one https://github.com/PULdischo/vlms-on-hpc produces:
+#   data/my_letters/0001.jpg   data/my_letters/0001.md   <- corrected transcription
+#   data/my_letters/0002.jpg   data/my_letters/0002.md
+#   ...
+
+model:
+  name: Qwen/Qwen3-VL-2B-Instruct
+  quantization: none           # a 2B model fits in bf16; use 4bit for 7B+ models
+
+data:
+  source: folder
+  path: data/my_letters
+  eval_fraction: 0.1           # held out to watch eval_loss during training
+  test_fraction: 0.1           # held out for predict.py scores
+  prompt: Transcribe the text in this image exactly as written. Preserve line breaks.
+  max_image_size: 1536         # longest side in pixels; lower it if you run out of memory
+
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+
+training:
+  output_dir: outputs/htr_folder_example
+  num_train_epochs: 3
+  per_device_train_batch_size: 1
+  per_device_eval_batch_size: 1
+  gradient_accumulation_steps: 8
+  learning_rate: 1.0e-4
+  lr_scheduler_type: cosine
+  warmup_ratio: 0.05
+  logging_steps: 5
+  eval_strategy: epoch
+  save_strategy: epoch
+  save_total_limit: 1
+  load_best_model_at_end: true
+  metric_for_best_model: eval_loss
+  greater_is_better: false
+
+predict:
+  max_new_tokens: 2048

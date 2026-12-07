@@ -1,0 +1,11 @@
+outputs/
+merged/
+predictions/
+data/
+logs/*
+!logs/.gitkeep
+slurm-*.out
+wandb/
+__pycache__/
+.venv/
+*.pyc
