@@ -17,7 +17,8 @@ from peft import LoraConfig
 from trl import SFTConfig, SFTTrainer
 
 from common import VLMCollator, go_offline, load_config, load_model_and_processor
-from data import Formatter, load_splits
+from data import Formatter, MixedRows, load_splits
+from manifest import model_card_section, write_manifest
 
 
 def main(
@@ -38,6 +39,29 @@ def main(
     print(f"  |  eval examples: {len(splits['eval'])}" if "eval" in splits else "")
     print("Example conversation:", formatter(splits["train"][0])["messages"])
 
+    # ---- training settings (checked before the slow model load) ----------
+    if "eval" not in splits:
+        train_cfg["eval_strategy"] = "no"
+        train_cfg["load_best_model_at_end"] = False
+    train_cfg.setdefault("report_to", "none")
+    train_cfg.setdefault("bf16", True)
+    train_cfg.setdefault("activation_checkpointing", True)  # saves GPU memory
+    train_cfg.setdefault("activation_checkpointing_kwargs", {"use_reentrant": False})
+    # We format and tokenize in the collator, so TRL must pass the raw rows through.
+    train_cfg["remove_unused_columns"] = False
+    train_cfg["dataset_kwargs"] = {"skip_prepare_dataset": True}
+
+    try:
+        args = SFTConfig(**train_cfg)
+    except TypeError as e:
+        raise SystemExit(f"Problem in the `training:` section of {config}: {e}\n"
+                         "See https://huggingface.co/docs/trl/sft_trainer#trl.SFTConfig for valid options.")
+
+    # ---- record the training data (references only) ----------------------
+    summary = write_manifest(splits, cfg["data"], output_dir)
+    print(f"Wrote {output_dir}/training_data.json(l): " + "; ".join(
+        f"{s.get('repo') or s.get('path')}: {s['examples']}" for s in summary["sources"]))
+
     # ---- model -----------------------------------------------------------
     model, processor = load_model_and_processor(cfg["model"])
 
@@ -54,30 +78,24 @@ def main(
         )
 
     # ---- trainer ---------------------------------------------------------
-    if "eval" not in splits:
-        train_cfg["eval_strategy"] = "no"
-        train_cfg["load_best_model_at_end"] = False
-    train_cfg.setdefault("report_to", "none")
-    train_cfg.setdefault("bf16", True)
-    train_cfg.setdefault("activation_checkpointing", True)  # saves GPU memory
-    train_cfg.setdefault("activation_checkpointing_kwargs", {"use_reentrant": False})
-    # We format and tokenize in the collator, so TRL must pass the raw rows through.
-    train_cfg["remove_unused_columns"] = False
-    train_cfg["dataset_kwargs"] = {"skip_prepare_dataset": True}
+    # Combined sources (MixedRows) are passed to TRL as row numbers; the collator fetches the rows.
+    mixed = {k: v for k, v in splits.items() if isinstance(v, MixedRows)}
+    train_ds = mixed["train"].for_trainer("train") if "train" in mixed else splits["train"]
+    eval_ds = mixed["eval"].for_trainer("eval") if "eval" in mixed else splits.get("eval")
 
     trainer = SFTTrainer(
         model=model,
-        args=SFTConfig(**train_cfg),
-        train_dataset=splits["train"],
-        eval_dataset=splits.get("eval"),
-        data_collator=VLMCollator(processor, formatter, cfg.get("train_on_prompt", False)),
+        args=args,
+        train_dataset=train_ds,
+        eval_dataset=eval_ds,
+        data_collator=VLMCollator(processor, formatter, cfg.get("train_on_prompt", False), sources=mixed),
         processing_class=processor,
         peft_config=peft_config,
     )
     if peft_config is not None and trainer.accelerator.is_main_process:
         trainer.model.print_trainable_parameters()
 
-    trainer.train(resume_from_checkpoint=resume or None)
+    result = trainer.train(resume_from_checkpoint=resume or None)
 
     # ---- save ------------------------------------------------------------
     final_dir = output_dir / "final"
@@ -85,6 +103,24 @@ def main(
     if trainer.accelerator.is_main_process:
         processor.save_pretrained(final_dir)
         shutil.copy(config, final_dir / "train_config.yaml")
+        for name in ("training_data.json", "training_data.jsonl"):
+            shutil.copy(output_dir / name, final_dir / name)
+        import json
+
+        import torch
+
+        stats = {
+            "train_examples": len(splits["train"]), "steps": result.global_step,
+            "epochs": train_cfg.get("num_train_epochs"), "seconds": round(result.metrics["train_runtime"], 1),
+            "train_loss": result.metrics.get("train_loss"), "gpus": max(torch.cuda.device_count(), 1),
+            "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu",
+            "peak_gpu_memory_gb": round(torch.cuda.max_memory_allocated() / 1e9, 1) if torch.cuda.is_available() else None,
+        }  # fmt: skip
+        (final_dir / "train_results.json").write_text(json.dumps(stats, indent=2) + "\n")
+        print(f"Training: {stats['seconds'] / 60:.1f} min on {stats['gpus']}x {stats['gpu']}, "
+              f"peak memory {stats['peak_gpu_memory_gb']} GB")
+        card = final_dir / "README.md"
+        card.write_text((card.read_text() if card.exists() else "") + model_card_section(summary))
         print(f"\nSaved {'LoRA adapter' if peft_config else 'model'} to {final_dir}")
         print(f"Next: python predict.py {config} --adapter {final_dir}")
 

@@ -103,8 +103,9 @@ class VLMCollator:
     The system prompt, user prompt and image tokens are not trained on.
     """
 
-    def __init__(self, processor, formatter: Formatter, train_on_prompt: bool = False):
+    def __init__(self, processor, formatter: Formatter, train_on_prompt: bool = False, sources: dict | None = None):
         self.processor = processor
+        self.sources = sources or {}  # split name -> MixedRows, for rows that are only references
         self.formatter = formatter
         self.train_on_prompt = train_on_prompt
         self.processor.tokenizer.padding_side = "right"
@@ -118,6 +119,7 @@ class VLMCollator:
         return self.processor(text=texts, images=images, return_tensors="pt", padding=True)
 
     def __call__(self, rows):
+        rows = [self.sources[r["_split"]][r["_ref"]] if "_ref" in r else r for r in rows]
         examples = [self.formatter(r) for r in rows]
         images = [ex["images"] for ex in examples]
         batch = self._encode([ex["messages"] for ex in examples], images)

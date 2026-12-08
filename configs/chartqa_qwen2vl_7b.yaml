@@ -43,7 +43,7 @@ training:
   optim: adamw_torch_fused
   learning_rate: 2.0e-4
   lr_scheduler_type: constant
-  warmup_ratio: 0.03
+  warmup_steps: 0.03
   max_grad_norm: 0.3
   logging_steps: 10
   eval_strategy: steps

@@ -9,3 +9,4 @@ wandb/
 __pycache__/
 .venv/
 *.pyc
+.claude/settings.local.json

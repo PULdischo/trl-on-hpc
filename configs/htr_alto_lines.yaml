@@ -1,0 +1,60 @@
+# Fine-tune on ALTO or PAGE XML: an eScriptorium / Transkribus export, or a dataset
+# from HTR-United (https://htr-united.github.io).
+#
+# This example uses CREMMA Medieval (Old French manuscripts, 12th-15th c., CC-BY 4.0):
+#   git clone --depth 1 https://github.com/HTR-United/cremma-medieval data/cremma-medieval
+#   python fetch.py config configs/htr_alto_lines.yaml
+#   sbatch predict.slurm configs/htr_alto_lines.yaml --no-adapter --limit 300   # baseline CER
+#   sbatch train.slurm configs/htr_alto_lines.yaml
+#
+# For your own eScriptorium export: unzip it (one folder per document is fine) and
+# point data.path at the folder:   unzip export.zip -d data/my_export
+
+model:
+  name: Qwen/Qwen3-VL-2B-Instruct
+  quantization: none
+
+data:
+  source: xml                  # ALTO and PAGE files are both detected automatically
+  path: data/cremma-medieval/data
+  unit: line                   # line | region | page
+  # Region types to leave out (SegmOnto names, as used by eScriptorium). Matches
+  # "MainZone#1" when you write "MainZone". Or list only the ones you want: include_types: [MainZone]
+  exclude_types: [GraphicZone, SealZone, DigitizationArtefactZone, StampZone, MusicZone, DamageZone]
+  xml_exclude: ["*.chocomufin.xml"]   # HTR-United variant files (duplicates are also skipped automatically)
+  crop_padding: 8              # pixels added around each line or region crop
+  mask_lines: true             # white out neighbouring lines, using each line's outline polygon
+  min_chars: 2                 # skip lines with less text than this
+  eval_fraction: 0.05          # split by PAGE, so no page is in two splits. Or use train/ val/ test/ folders
+  test_fraction: 0.1
+  max_eval_samples: 300
+  # prompt: "Transcribe this line of text exactly as written."   # the default for unit: line
+
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+
+training:
+  output_dir: outputs/htr_alto_lines
+  num_train_epochs: 2
+  per_device_train_batch_size: 8
+  per_device_eval_batch_size: 8
+  gradient_accumulation_steps: 2
+  learning_rate: 1.0e-4
+  lr_scheduler_type: cosine
+  warmup_steps: 0.03
+  logging_steps: 20
+  eval_strategy: steps
+  eval_steps: 200
+  save_strategy: steps
+  save_steps: 200
+  save_total_limit: 2
+  load_best_model_at_end: true
+  metric_for_best_model: eval_loss
+  greater_is_better: false
+  dataloader_num_workers: 4
+
+predict:
+  max_new_tokens: 128
