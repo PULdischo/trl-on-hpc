@@ -1,5 +1,5 @@
 # Fine-tune on YOUR OWN images: e.g. handwritten letters, archival documents,
-# museum objects, maps. Put your data in a folder (see README, "Use your own data").
+# museum objects, maps. Put your data in a folder (see README, section 5, "Data formats and options").
 #
 # The default layout is the one https://github.com/PULdischo/vlms-on-hpc produces:
 #   data/my_letters/0001.jpg   data/my_letters/0001.md   <- corrected transcription

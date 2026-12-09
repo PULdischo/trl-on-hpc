@@ -1,0 +1,27 @@
+# Score CHURRO-3B (stanford-oval/churro-3B, a Qwen2.5-VL-3B already fine-tuned on CHURRO-DS)
+# on your own pages, without training. Walkthrough: README, section 4, "Route C".
+# The data settings match configs/escriptorium_plus_churro.yaml, so the test pages are the same.
+#
+#   python fetch.py config configs/churro3b_my_pages.yaml
+#   sbatch predict.slurm configs/churro3b_my_pages.yaml --no-adapter
+#
+# CHURRO-3B answers in its own XML format; predict.py scores the plain text inside it.
+
+model:
+  name: stanford-oval/churro-3B
+  quantization: none
+
+data:
+  source: xml
+  path: data/my_export
+  unit: page
+  exclude_types: [GraphicZone, SealZone, DigitizationArtefactZone, StampZone, MusicZone, DamageZone]
+  eval_fraction: 0.1
+  test_fraction: 0.2
+  system_prompt: Transcribe the entirety of this historical document to XML format.   # CHURRO-3B's own prompt
+  prompt: ""                   # CHURRO-3B expects the image only
+  max_image_size: 1536
+
+predict:
+  max_new_tokens: 4096         # its XML is longer than plain text
+  retry_loops: {no_repeat_ngram_size: 12}

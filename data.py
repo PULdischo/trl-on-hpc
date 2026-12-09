@@ -439,3 +439,38 @@ class Formatter:
         messages = self.prompt_messages(row)
         messages.append({"role": "assistant", "content": [{"type": "text", "text": self.response_text(row)}]})
         return {"images": [self.image(row)], "messages": messages}
+
+
+# --------------------------------------------------------------------------- #
+# Preview: python data.py configs/my.yaml
+# --------------------------------------------------------------------------- #
+def preview(config: str, examples: int = 3, out: str = "checks/preview") -> None:
+    """Show what a config reads, before spending GPU time: examples per split, a few
+    transcriptions, and images saved exactly as the model will see them (crop, mask, resize)."""
+    import yaml
+
+    data_cfg = yaml.safe_load(Path(config).read_text())["data"]
+    splits = load_splits(data_cfg)
+    print("\nExamples per split: " + ", ".join(f"{k}={len(v)}" for k, v in splits.items()))
+    formatter = Formatter(data_cfg)
+    out_dir = Path(out) / Path(config).stem
+    out_dir.mkdir(parents=True, exist_ok=True)
+    train = splits.get("train") or next(iter(splits.values()))
+    for i in range(min(examples, len(train))):
+        row = train[i]
+        path = out_dir / f"train_{i}.jpg"
+        formatter.image(row).convert("RGB").save(path, quality=90)
+        prompt = formatter.prompt_text(row)
+        text = formatter.response_text(row)
+        print(f"\n--- train example {i}: {path}")
+        print(f"prompt:   {prompt or '(image only)'}")
+        print("response: " + (text[:400] + (" ..." if len(text) > 400 else "")).replace("\n", "\n          "))
+    print(f"\nOpen the images in {out_dir}/ to check the crops (OnDemand's Files app shows them).")
+
+
+if __name__ == "__main__":
+    import sys
+
+    if len(sys.argv) < 2:
+        sys.exit("Usage: python data.py configs/my.yaml [number of examples]")
+    preview(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 3)

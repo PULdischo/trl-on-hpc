@@ -1,0 +1,73 @@
+# Your eScriptorium pages + related pages from CHURRO-DS, tested on YOUR pages only.
+# Walkthrough: README, section 4, "Route C".
+#
+# The CHURRO part was written by:
+#   python find_data.py --language Spanish --from 1500 --to 1700 --type handwriting --write-config ...
+# Replace it with the output of find_data.py for your language and period.
+#
+#   python data.py configs/escriptorium_plus_churro.yaml       # check what is read
+#   python fetch.py config configs/escriptorium_plus_churro.yaml # downloads 5 of CHURRO's 107 files
+#   sbatch predict.slurm configs/escriptorium_plus_churro.yaml --no-adapter
+#   sbatch --time=04:00:00 train.slurm configs/escriptorium_plus_churro.yaml
+#   sbatch predict.slurm configs/escriptorium_plus_churro.yaml --adapter outputs/escriptorium_plus_churro/final
+#
+# Compare with CHURRO-3B on the same test pages: configs/churro3b_my_pages.yaml
+
+model:
+  name: Qwen/Qwen2.5-VL-3B-Instruct
+  quantization: none
+
+data:
+  sources:
+    - source: xml                      # your export, whole pages
+      path: data/my_export
+      unit: page
+      exclude_types: [GraphicZone, SealZone, DigitizationArtefactZone, StampZone, MusicZone, DamageZone]
+      eval_fraction: 0.1               # your pages only: the eval and test splits measure YOUR documents
+      test_fraction: 0.2
+    - source: hub                      # CHURRO-DS: training pages only (no eval/test split)
+      name: stanford-oval/churro-dataset
+      data_files:
+        train:
+          - data/train-00030-of-00101.parquet
+          - data/train-00031-of-00101.parquet
+          - data/train-00032-of-00101.parquet
+          - data/train-00033-of-00101.parquet
+          - data/train-00034-of-00101.parquet
+      train_split: train
+      response_column: cleaned_transcription
+      filters:
+        - {dataset_id: codea, main_language: Spanish, document_type: handwriting}
+        - {dataset_id: aldicam, main_language: Spanish, document_type: handwriting}
+      max_train_samples: 1000          # random pages; ~1,000 is where the curves in "Usage" end
+  prompt: Transcribe all the text on this page, line by line. Keep the original spelling and abbreviations.
+  churro_output: text
+  max_image_size: 1536
+  max_eval_samples: 50
+
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+
+training:
+  output_dir: outputs/escriptorium_plus_churro
+  num_train_epochs: 3
+  per_device_train_batch_size: 1
+  per_device_eval_batch_size: 1
+  gradient_accumulation_steps: 8
+  learning_rate: 1.0e-4
+  lr_scheduler_type: cosine
+  warmup_steps: 0.05
+  logging_steps: 10
+  eval_strategy: steps
+  eval_steps: 200
+  save_strategy: steps
+  save_steps: 200
+  save_total_limit: 2
+  dataloader_num_workers: 4
+
+predict:
+  max_new_tokens: 2048
+  retry_loops: {no_repeat_ngram_size: 12}

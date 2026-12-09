@@ -1,0 +1,59 @@
+# Fine-tune on an eScriptorium (or Transkribus) export, one LINE at a time.
+# Walkthrough: README, section 4, "Route A".
+#
+#   unzip export.zip -d data/my_export          # ALTO or PAGE XML + images
+#   python data.py configs/escriptorium_lines.yaml        # check what is read (login node)
+#   python fetch.py config configs/escriptorium_lines.yaml
+#   sbatch predict.slurm configs/escriptorium_lines.yaml --no-adapter     # baseline CER
+#   sbatch train.slurm configs/escriptorium_lines.yaml
+#   sbatch predict.slurm configs/escriptorium_lines.yaml --adapter outputs/escriptorium_lines/final
+#
+# Settings are the ones measured in the README's "Usage" section (Qwen2.5-VL-3B, LoRA r=16,
+# 3 epochs): about 0.26 s per line per epoch on an A100, so 3,000 lines take ~40 minutes.
+
+model:
+  name: Qwen/Qwen2.5-VL-3B-Instruct
+  quantization: none
+
+data:
+  source: xml                  # ALTO and PAGE are both detected
+  path: data/my_export         # the unzipped export; sub-folders (one per document) are fine
+  unit: line                   # line | region | page
+  # Leave out regions that are not text (SegmOnto names, as eScriptorium uses them).
+  # Or keep only some: include_types: [MainZone, MarginTextZone]
+  exclude_types: [GraphicZone, SealZone, DigitizationArtefactZone, StampZone, MusicZone, DamageZone]
+  mask_lines: true             # white out neighbouring lines, using each line's outline
+  crop_padding: 8
+  min_chars: 2                 # skip empty or one-character lines
+  eval_fraction: 0.05          # of PAGES (no page is split between train and test)
+  test_fraction: 0.1
+  max_eval_samples: 300
+  max_test_samples: 1000
+  # exclude: checks/escriptorium_lines__train__exclude.txt   # pages flagged by verify.py data
+
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+
+training:
+  output_dir: outputs/escriptorium_lines
+  num_train_epochs: 3
+  per_device_train_batch_size: 8
+  per_device_eval_batch_size: 8
+  gradient_accumulation_steps: 2
+  learning_rate: 1.0e-4
+  lr_scheduler_type: cosine
+  warmup_steps: 0.05
+  logging_steps: 20
+  eval_strategy: steps
+  eval_steps: 200
+  save_strategy: steps
+  save_steps: 200
+  save_total_limit: 2
+  dataloader_num_workers: 4
+
+predict:
+  max_new_tokens: 128          # one line; raise it for very long lines
+  retry_loops: {no_repeat_ngram_size: 12}

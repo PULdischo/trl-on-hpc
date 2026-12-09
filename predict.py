@@ -191,7 +191,7 @@ def main(
                 if images is not None:
                     img_path = Path(row[formatter.image_col])
                     record["image"] = str(img_path)
-                    img_path.with_suffix(".md").write_text(pred + "\n")
+                    img_path.with_suffix(".md").write_text(to_text(pred) + "\n")  # CHURRO XML -> text; .jsonl keeps it raw
                 else:
                     ref = to_text(formatter.response_text(row))
                     pred = to_text(pred)
