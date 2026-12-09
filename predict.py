@@ -81,6 +81,19 @@ def _distance(pred: str, ref: str) -> int:
         return prev[-1]
 
 
+def looks_like_loop(text: str, tail: int = 500, ratio: float = 0.3) -> bool:
+    """True if the end of an answer is highly repetitive (compresses to < 30% with zlib).
+
+    Use it on answers that hit max_new_tokens to tell a repetition loop (retry, change decoding
+    or the model) from a long page that was cut off (raise max_new_tokens). Check from
+    https://danielvanstrien.xyz/posts/2026/ocr-loop-checks/
+    """
+    import zlib
+
+    end = text[-tail:].encode()
+    return len(end) >= 100 and len(zlib.compress(end, 9)) / len(end) < ratio
+
+
 # --------------------------------------------------------------------------- #
 # Generation
 # --------------------------------------------------------------------------- #
@@ -108,15 +121,24 @@ def main(
     batch_size: int = typer.Option(8),
     max_new_tokens: int = typer.Option(None, help="Defaults to predict.max_new_tokens in the config, or 512"),
     out: Path = typer.Option(None, help="Output .jsonl (default: predictions/<run>.jsonl)"),
+    verify: bool = typer.Option(False, help="Afterwards, check each transcription against its page image "
+                                "with ocr-decision-0.8b (loops, extra or missing text; see verify.py)"),
 ):
     if adapter is None and not no_adapter:
         raise typer.BadParameter("Pass --adapter <folder>, or --no-adapter to score the base model")
     go_offline()
     cfg = load_config(config)
+    if verify:  # fail now, not after generating
+        from verify import _unit_check
+
+        _unit_check(cfg["data"])
     pred_cfg = cfg.get("predict", {})
     max_new_tokens = max_new_tokens or pred_cfg.get("max_new_tokens", 512)
     # Extra decoding settings, e.g. {repetition_penalty: 1.2} or {no_repeat_ngram_size: 30} against loops.
     gen_kwargs = pred_cfg.get("generate", {})
+    # Generate again, with these extra settings, only the answers that ended in a repetition
+    # loop, e.g. {no_repeat_ngram_size: 12}. Other answers are not affected.
+    retry_kwargs = pred_cfg.get("retry_loops")
 
     model, processor = load_model_and_processor(
         cfg["model"], quantization=pred_cfg.get("quantization", cfg["model"].get("quantization")), for_training=False
@@ -147,14 +169,25 @@ def main(
     from churro import to_text  # CHURRO-style XML answers are scored as plain text
 
     scores = {"exact_match": [], "relaxed_match": [], "cer": [], "nls": []}
-    ref_chars, runaway, started = [], 0, time.time()
+    ref_chars, runaway, loops, retried, started = [], 0, 0, 0, time.time()
     with out.open("w") as f:
         for i in tqdm(range(0, len(rows), batch_size), desc="Generating"):
             batch = rows[i:i + batch_size]
             preds, n_tokens = generate(model, processor, formatter, batch, max_new_tokens, gen_kwargs)
-            runaway += sum(n >= max_new_tokens for n in n_tokens)
+            looped = [j for j, (p, n) in enumerate(zip(preds, n_tokens)) if n >= max_new_tokens and looks_like_loop(p)]
+            if retry_kwargs and looped:
+                again, again_n = generate(model, processor, formatter, [batch[j] for j in looped], max_new_tokens,
+                                          gen_kwargs | retry_kwargs)  # fmt: skip
+                for j, p, n in zip(looped, again, again_n):
+                    preds[j], n_tokens[j] = p, n
+                retried += len(looped)
             for j, (row, pred) in enumerate(zip(batch, preds)):
-                record = {"index": i + j, "prediction": pred, "tokens": n_tokens[j]}
+                capped = n_tokens[j] >= max_new_tokens
+                record = {"index": i + j, "prediction": pred, "tokens": n_tokens[j],
+                          "retried": bool(retry_kwargs) and j in looped,
+                          "hit_max_new_tokens": capped, "loop": capped and looks_like_loop(pred)}  # fmt: skip
+                runaway += capped
+                loops += record["loop"]
                 if images is not None:
                     img_path = Path(row[formatter.image_col])
                     record["image"] = str(img_path)
@@ -184,20 +217,31 @@ def main(
         errors = sum(c * n for c, n in zip(scores["cer"], ref_chars))
         summary = {
             "config": str(config), "model": cfg["model"]["name"], "adapter": str(adapter) if adapter else None,
-            "split": split, "examples": len(rows), "max_new_tokens": max_new_tokens, "generate": gen_kwargs,
+            "split": split, "examples": len(rows), "max_new_tokens": max_new_tokens, "generate": gen_kwargs, "retry_loops": retry_kwargs, "retried": retried,
             "cer": errors / sum(ref_chars), "cer_median": sorted(scores["cer"])[len(rows) // 2],
             "nls": sum(scores["nls"]) / len(rows), "exact_match": sum(scores["exact_match"]) / len(rows),
             "relaxed_match": sum(scores["relaxed_match"]) / len(rows),
-            "hit_max_new_tokens": runaway, "seconds": round(time.time() - started, 1),
+            "hit_max_new_tokens": runaway, "loops": loops, "cut_off": runaway - loops, "seconds": round(time.time() - started, 1),
             "seconds_per_example": round((time.time() - started) / len(rows), 2),
             "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu",
         }  # fmt: skip
         out.with_suffix(".summary.json").write_text(json.dumps(summary, indent=2) + "\n")
         print(f"  {'cer':14s} {summary['cer']:.4f}   (median per example: {summary['cer_median']:.4f})")
         print(f"  {'nls':14s} {summary['nls']:.4f}   (CHURRO's similarity score, approximately; higher is better)")
+        if retried:
+            print(f"  {retried} answer(s) ended in a loop and were generated again with {retry_kwargs}.")
         if runaway:
-            print(f"  {runaway} answer(s) hit max_new_tokens={max_new_tokens} (often a repetition loop).")
+            print(f"  {runaway} answer(s) hit max_new_tokens={max_new_tokens}: {loops} repetition loop(s), "
+                  f"{runaway - loops} cut off (raise max_new_tokens for those).")
         print(f"  {summary['seconds_per_example']} s per example. Summary: {out.with_suffix('.summary.json')}")
+
+    if verify and rows:
+        from verify import verify_predictions
+
+        del model  # make room for the checker
+        torch.cuda.empty_cache()
+        print()
+        verify_predictions(out, rows, formatter, cfg)
 
 
 if __name__ == "__main__":

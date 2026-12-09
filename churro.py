@@ -30,6 +30,40 @@ def _local(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 
 
+def _repair(xml: str) -> str:
+    """Make model XML well-formed: drop a half-written tag at the end, drop closing tags that
+    close nothing, close tags left open (in order). Text is kept as written."""
+    xml = re.sub(r"<[^>]*$", "", xml)
+    out, stack, pos = [], [], 0
+    for m in re.finditer(r"<(/?)([A-Za-z_][\w.:-]*)\b[^>]*?(/?)>", xml):
+        out.append(xml[pos:m.start()])
+        pos = m.end()
+        close, name, self_closing = m.groups()
+        if self_closing:
+            out.append(m.group(0))
+        elif not close:
+            stack.append(name)
+            out.append(m.group(0))
+        elif name in stack:
+            while stack[-1] != name:
+                out.append(f"</{stack.pop()}>")
+            stack.pop()
+            out.append(m.group(0))
+    out.append(xml[pos:])
+    return "".join(out) + "".join(f"</{n}>" for n in reversed(stack))
+
+
+def _salvage(xml: str) -> str:
+    """Best effort for XML that doesn't parse: the text of each <Line>, skipping the
+    elements to_text drops. A model answer cut off mid-page still gets credit for what it wrote."""
+    skip = "|".join(SKIP_TAGS)
+    xml = re.sub(rf"<({skip})\b[^>]*>.*?</\1>", "", xml, flags=re.S)  # dropped elements
+    xml = re.sub(rf"<({skip})\b[^>]*/>", "", xml)
+    body = re.split(r"</?Metadata\b[^>]*>", xml)[-1]  # skip metadata if present
+    lines = re.findall(r"<Line\b[^>]*>(.*?)(?:</Line>|(?=<Line\b)|$)", body, flags=re.S)
+    return "\n".join(t for t in (re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", x)).strip() for x in lines) if t)
+
+
 def to_text(xml: str) -> str:
     """CHURRO ``<HistoricalDocument>`` XML -> plain text, one line per <Line>.
 
@@ -41,8 +75,11 @@ def to_text(xml: str) -> str:
         return xml
     try:
         root = ET.fromstring(xml)
-    except ET.ParseError:
-        return ""
+    except ET.ParseError:  # unfinished (cut off at max_new_tokens) or malformed XML
+        try:
+            root = ET.fromstring(_repair(xml))
+        except ET.ParseError:
+            return _salvage(xml)
 
     def inner(el) -> str:  # all text inside el (not its tail), minus skipped elements
         s = el.text or ""

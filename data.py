@@ -146,7 +146,40 @@ def _load_source(cfg: dict) -> DatasetDict:
         splits = _load_xml(cfg)
     else:
         raise ValueError(f"data.source must be 'hub', 'folder' or 'xml', got {source!r}")
-    return DatasetDict({k: _canonical(v, cfg) for k, v in splits.items()})
+    splits = DatasetDict({k: _canonical(v, cfg) for k, v in splits.items()})
+    return _exclude(splits, cfg["exclude"]) if cfg.get("exclude") else splits
+
+
+def row_id(row: dict) -> str:
+    """A stable id for an example: CHURRO example_id, XML file (+ box for lines/regions), image
+    path, or row number. ``verify.py data`` writes these; ``exclude:`` reads them."""
+    if row.get("example_id"):
+        return str(row["example_id"])
+    if row.get("source"):
+        return row["source"] + (f"#{','.join(str(round(v)) for v in row['crop'])}" if row.get("crop") else "")
+    if isinstance(row.get("image"), str):
+        return row["image"]
+    return f"row:{row.get('_row')}"
+
+
+def _exclude(splits: DatasetDict, exclude) -> DatasetDict:
+    """Drop examples listed in ``exclude:`` (a list, or a text file with one id per line).
+    An XML file name excludes every line or region of that page."""
+    ids = exclude if isinstance(exclude, list) else Path(exclude).read_text().split("\n")
+    ids = {i.strip() for i in ids if i.strip()}
+    pages = {i.split("#")[0] for i in ids}
+    out = {}
+    for name, ds in splits.items():
+        cols = [c for c in ("example_id", "source", "crop", "image", "_row") if c in ds.column_names]
+        if "image" in cols and ds.features["image"].dtype != "string":
+            cols.remove("image")  # decoded images, not paths: never read them just to filter
+        keep = [i for i, r in enumerate(ds.select_columns(cols)) if row_id(r) not in ids
+                and r.get("source", "") not in pages]  # fmt: skip
+        if len(keep) < len(ds):
+            print(f"  {name}: excluded {len(ds) - len(keep)} of {len(ds)} examples listed in exclude:")
+            ds = ds.select(keep)
+        out[name] = ds
+    return DatasetDict(out)
 
 
 def _canonical(ds: Dataset, cfg: dict) -> Dataset:

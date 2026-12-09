@@ -29,7 +29,7 @@ This repo includes `find_data.py`, which searches two collections:
 
 3. **Report back** in a short table per source: collection or dataset, language, estimated years, type, size (pages or lines), license, and how to download it. Then give a recommendation, considering:
    - **Fit**: same script and hand or typeface family matters more than same language. A 1600 Spanish notarial hand is closer to Portuguese notarial hands of the same time than to 1850 Spanish print.
-   - **Size**: a few hundred pages or a few thousand lines from a close match is a good start.
+   - **Size**: use the measured learning curves in the README section "Usage: how much data and time". In short: print gains most within ~250 pages; handwritten pages were still improving at 1,000; line-level data (from ALTO/PAGE) goes furthest per transcribed page (1,000 lines ≈ 35 pages gave a median CER of 10.5% on medieval manuscripts). If CHURRO-DS covers the language and period, suggest trying `stanford-oval/churro-3B` untuned first.
    - **License**: CHURRO-DS is research use only, and HTR-United datasets each have their own license (usually CC-BY or CC-BY-SA). Say this clearly if the user's project may be commercial or may redistribute the model.
    - **Download size**: `find_data.py` reports how many of CHURRO's 107 data files the matches occupy. Prefer subsets that don't need tens of GB unless the user wants them.
    - **Evaluation**: suggest keeping the user's own documents as the test set. It's the only test that shows whether the model works on their material.

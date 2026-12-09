@@ -45,7 +45,7 @@ CURVES = {
     "cremma_lines": {"kind": "lines", "sizes": [250, 500, 1000, 2500, 5000, 10000],
                      "seeds": {250: [1, 2, 3], 500: [1, 2, 3]}},
 }  # fmt: skip
-SECONDS_PER_EXAMPLE = {"churro": 2.8, "lines": 0.12}  # measured on A100, 3 epochs below
+SECONDS_PER_EXAMPLE = {"churro": 2.8, "lines": 0.32}  # measured on A100 (per example per epoch)
 EPOCHS = 3
 
 
@@ -199,6 +199,62 @@ def submit(dry_run: bool = typer.Option(False, help="Only print the sbatch comma
                  "--out", pred_out], dry_run)  # fmt: skip
 
 
+FIT_CHARS = 5000  # pages longer than this can't be transcribed within max_new_tokens=2048
+
+
+def _fitting_pages(pred_file: Path, max_new_tokens: int) -> dict:
+    """Scores on test examples short enough to transcribe in one answer: the same examples for every
+    model. Whole newspaper pages (up to ~38,000 characters) would otherwise dominate corpus CER."""
+    from predict import looks_like_loop
+
+    recs = [json.loads(line) for line in pred_file.open()]
+    capped = [r for r in recs if r["tokens"] >= max_new_tokens]
+    out = {"loops": sum(looks_like_loop(r["prediction"]) for r in capped)}
+    out["cut_off"] = len(capped) - out["loops"]
+    fit = [r for r in recs if len(r["reference"]) <= FIT_CHARS]
+    if not fit:
+        return out
+    chars = [max(len(r["reference"]), 1) for r in fit]
+    return out | {"fit_examples": len(fit),
+            "fit_cer": round(sum(r["cer"] * n for r, n in zip(fit, chars)) / sum(chars), 4),
+            "fit_nls": round(sum(r["nls"] for r in fit) / len(fit), 4),
+            "fit_capped": sum(r["tokens"] >= max_new_tokens for r in fit)}  # fmt: skip
+
+
+@app.command()
+def rescore():
+    """Recompute the scores of every saved prediction (CPU only), e.g. after a change to
+    churro.to_text. Uses the stored raw answers and references; nothing is regenerated."""
+    from churro import to_text
+    from predict import cer, exact_match, looks_like_loop, nls, relaxed_match
+
+    for summ in sorted((EXP / "predictions").glob("*/*.summary.json")):
+        if summ.name.endswith(".verify.summary.json"):
+            continue
+        pred = summ.with_name(summ.name.replace(".summary.json", ".jsonl"))
+        s = json.loads(summ.read_text())
+        recs = [json.loads(line) for line in pred.open()]
+        for r in recs:
+            p, ref = to_text(r["prediction"]), r["reference"]
+            r |= {"exact_match": exact_match(p, ref), "relaxed_match": relaxed_match(p, ref),
+                  "cer": cer(p, ref), "nls": nls(p, ref)}  # fmt: skip
+            r["hit_max_new_tokens"] = r["tokens"] >= s["max_new_tokens"]
+            r["loop"] = r["hit_max_new_tokens"] and looks_like_loop(r["prediction"])
+        chars = [max(len(r["reference"]), 1) for r in recs]
+        old = s["cer"]
+        s |= {"cer": sum(r["cer"] * n for r, n in zip(recs, chars)) / sum(chars),
+              "cer_median": sorted(r["cer"] for r in recs)[len(recs) // 2],
+              "nls": sum(r["nls"] for r in recs) / len(recs),
+              "exact_match": sum(r["exact_match"] for r in recs) / len(recs),
+              "relaxed_match": sum(r["relaxed_match"] for r in recs) / len(recs),
+              "loops": sum(r["loop"] for r in recs)}  # fmt: skip
+        s["cut_off"] = s["hit_max_new_tokens"] - s["loops"]
+        pred.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in recs))
+        summ.write_text(json.dumps(s, indent=2) + "\n")
+        if abs(old - s["cer"]) > 1e-6:
+            print(f"  {summ.parent.name}/{pred.stem}: CER {old:.3f} -> {s['cer']:.3f}")
+
+
 @app.command()
 def collect():
     """Gather scores and training times into experiments/results.csv."""
@@ -212,6 +268,7 @@ def collect():
             s = json.loads(summ.read_text())
             row |= {k: s.get(k) for k in ("cer", "cer_median", "nls", "examples", "hit_max_new_tokens",
                                           "seconds_per_example", "gpu")}  # fmt: skip
+            row |= _fitting_pages(summ.with_name(f"{name}.jsonl"), s["max_new_tokens"])
         if train.exists():
             t = json.loads(train.read_text())
             row |= {"train_minutes": round(t["seconds"] / 60, 1), "train_gpu": t["gpu"],
@@ -228,7 +285,8 @@ def collect():
     for r in rows:
         if "cer" in r:
             print(f"  {r['curve']:15} {r['model'].split('/')[-1]:24} n={r['train_examples']:<6} s={r['seed']} "
-                  f"CER={r['cer']:.3f} NLS={r['nls']:.3f} train={r.get('train_minutes', '-')} min")
+                  f"CER={r['cer']:.3f} med={r['cer_median']:.3f} NLS={r['nls']:.3f} | fit({r.get('fit_examples')}) "
+                  f"CER={r.get('fit_cer', 0):.3f} | loops={r.get('loops')} cut={r.get('cut_off')} | train={r.get('train_minutes', '-')} min")
 
 
 if __name__ == "__main__":

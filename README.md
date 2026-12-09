@@ -322,9 +322,32 @@ data:
 The model then trains on all of them together. Use `max_train_samples` inside a
 source to cap how much it contributes.
 
-**How much data do I need?** For a narrow task (one archive, one hand, one kind
-of question), a few hundred good examples often make a clear difference. Always
-compare against the `--no-adapter` baseline, because sometimes a better prompt is enough.
+### Check your training data (optional)
+
+Exports often contain pages that will teach the model the wrong thing: pages that
+were only partly transcribed, blank pages, or an image paired with the wrong XML.
+`verify.py data` looks at every page next to its transcription with
+[ocr-decision-0.8b](https://huggingface.co/davanstrien/ocr-decision-0.8b), a small
+model (0.8B) that answers yes/no questions about a page and a text without
+generating anything. It flags pages where the transcription is missing a block of
+text (`omission`), contains text not on the page (`extra`), or where there is no
+text at all (`blank`):
+
+```bash
+python fetch.py model davanstrien/ocr-decision-0.8b          # login node, once
+sbatch --qos=gpu-test verify.slurm data configs/my.yaml --split train
+```
+
+It writes a score for every page to `checks/<config>__train.jsonl` and the flagged
+ids to `checks/<config>__train__exclude.txt`. **Look at a few flagged pages
+before removing anything:** the checker has seen little handwriting, and its
+`omission` check is the least reliable (see the [usage notes](#usage-how-much-data-and-time)).
+To leave the pages out, add `exclude: checks/<config>__train__exclude.txt` to the
+data section (or to one source). The list is recorded in `training_data.json`.
+It checks pages and regions, not single lines.
+
+**How much data do I need?** See [Usage: how much data and time](#usage-how-much-data-and-time)
+for measured learning curves. Always compare against the `--no-adapter` baseline.
 
 ## 6. Use the fine-tuned model
 
@@ -342,6 +365,53 @@ python fetch.py to-hub outputs/htr_folder_example/final <hf-username>/my-htr-ada
 
 The adapter in `outputs/<run>/final` is small (tens of MB). It only works together
 with the base model named in its config.
+
+### Check transcriptions without ground truth (optional)
+
+On new images there is no reference to compute a CER against, but two kinds of
+failure can still be found:
+
+- **Loops and cut-offs.** Every answer that reaches `max_new_tokens` is marked in
+  the predictions file, and its last 500 characters are compressed to tell the two
+  apart ([method](https://danielvanstrien.xyz/posts/2026/ocr-loop-checks/)).
+  A *loop* (`… BAD EMS BAD EMS BAD EMS`) compresses very well. To fix loops
+  automatically, add `predict: {retry_loops: {no_repeat_ngram_size: 12}}` to the
+  config: answers that end in a loop are generated again with that setting, and all
+  other answers are left alone. (Setting it for every answer with `predict: {generate:
+  ...}` also works for plain-text models, but it damages models that write XML, such
+  as CHURRO-3B, whose tags legitimately repeat.) A *cut-off* page is just too long:
+  raise `max_new_tokens`, or transcribe it by region (`unit: region`).
+- **Hallucinated, missing or looping text.** Add `--verify` and each transcription
+  is checked against its page image with ocr-decision-0.8b (as above). The flagged
+  pages are listed, worst first, so you know which ones to review:
+
+```bash
+sbatch predict.slurm configs/my.yaml --adapter outputs/my/final --images new_img/ --verify
+# or afterwards, on any predictions file:
+sbatch --qos=gpu-test verify.slurm predictions predictions/my.jsonl --config configs/my.yaml
+```
+
+Scores are probabilities, but they are calibrated so that clear answers sit near
+0.15 or 0.85, not 0 or 1. The default threshold is 0.5 (0.25 for `blank`, because
+handwritten pages get lower "is there text?" scores); change it with
+`verify: {threshold: 0.6}` (or per check: `{threshold: {omission: 0.6}}`). To pick a
+threshold for your material, run `--verify` on your test split, where CER is known,
+and `python verify.py report predictions/*.verify.jsonl` shows how well each check
+separates good from bad pages and suggests a threshold.
+
+How well it worked on the experiment's predictions ([Usage](#usage-how-much-data-and-time);
+AUROC: 1.0 = perfect ranking, 0.5 = chance):
+
+| | English print (720 pages) | Spanish handwriting (720 pages) |
+|---|---|---|
+| Finds repetition loops | 0.98 | 0.99 |
+| Finds pages with CER > 0.2 (any check) | 0.98 | 0.79 |
+| Best `loop` threshold | 0.75 | 0.25 |
+
+It is reliable for loops, and for hallucinated or missing text on print. On
+handwriting it is a rough guide. The best threshold also varies a lot between
+collections, so calibrate on your own test pages. On the training data, it found
+a CREMMA page whose transcription starts with a line that is not on the image.
 
 ### What is saved with the adapter
 
@@ -361,6 +431,138 @@ can reproduce or audit it. It holds references only, never the images or text:
 
 Local data that isn't from a public source (your own export) is listed by its path
 only. If your data is sensitive, check the file names before publishing.
+
+## Usage: how much data and time
+
+How many transcribed pages does fine-tuning need, how long does it take, and how
+much better does the model get? We measured it for three kinds of material. We trained
+Qwen2.5-VL-3B on growing random subsets of training data and scored every run on the
+same held-out test pages. Those pages were never trained on.
+
+| Experiment | Training data | Test set |
+|---|---|---|
+| **Spanish handwriting**, whole pages | CHURRO-DS (CODEA, ALDICAM, notarial records, ...) | 60 CHURRO dev/test pages |
+| **English print**, whole pages (books, newspapers) | CHURRO-DS | 60 CHURRO dev/test pages |
+| **Medieval French manuscripts**, single lines | CREMMA Medieval (HTR-United, ALTO) | 836 lines from held-out pages |
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/learning_curves_dark.png">
+  <img alt="Median character error rate against the number of training pages or lines, for Spanish handwriting, English print and medieval French lines. Every curve falls as data grows; lines fall fastest." src="docs/learning_curves.png">
+</picture>
+
+### Rules of thumb
+
+| Your material | Untuned model | After fine-tuning (median CER) | Training time, 1 A100 |
+|---|---|---|---|
+| Printed pages | already good: 4% | 50 pages: 2.8% · 250: 1.5% · 500: 1.1%, then flat | 5–45 min |
+| Handwritten pages | poor: 49% | 100 pages: 35% · 250: 27% · 1,000: 24% | 10–90 min |
+| Manuscript **lines** (ALTO/PAGE) | poor: 31% | 250 lines: 16% · 1,000: 10.5% · 5,000: 6% · 10,000: 4% | 3–155 min |
+
+CER = character error rate: 0.05 means 5 wrong characters in 100. The table gives the
+median page (or line). The full results are in `experiments/results.csv`.
+
+What this means in practice:
+
+1. **Transcribe and train on lines if you can.** In eScriptorium or Transkribus the
+   lines are already segmented. 1,000 lines (about 35 pages) gave a median CER of
+   10.5% on medieval manuscripts. On Spanish handwriting, 1,000 whole pages gave 24%.
+   These are different collections, so this is not a controlled comparison, but
+   the gap is large. Line-level training gives the model one small, clear task per example.
+2. **Check for a specialist model first.** If your language and period are in
+   CHURRO-DS, `stanford-oval/churro-3B` starts at a median CER of 17% on Spanish
+   handwriting. That is better than Qwen2.5-VL-3B fine-tuned on 1,000 pages. Fine-tuning
+   CHURRO-3B on 100 more pages of the same kind of material did not improve it. Use
+   your own pages to adapt it to a hand or collection that CHURRO doesn't cover.
+3. **Print needs little data.** A general model already reads clean print well. About
+   250 pages takes most of what fine-tuning can add (spelling conventions, long s, layout).
+4. **More data keeps helping for handwriting and lines.** Nothing levelled off by
+   1,000 pages or 10,000 lines. Each doubling of the data cut the line error rate by
+   about a fifth (corpus CER 0.20 → 0.16 → 0.13 → 0.10 → 0.08 at 250, 500, 1,000, 2,500, 5,000
+   lines, and 0.065 at 10,000).
+5. **Random variation is small.** Three different random subsets of the same size
+   differed by less than 0.01 CER for lines, and by up to 0.07 (median) for 50
+   handwritten pages. Differences larger than that are real.
+6. **Use `retry_loops`.** Whole-page models sometimes repeat a phrase until they run out
+   of tokens. This happened on about 1 in 5 Spanish pages, both before and after
+   fine-tuning, and on about 1 in 8 English pages. It hardly moves the median, but it
+   ruins those pages. `predict: {retry_loops: {no_repeat_ngram_size: 12}}` halved the loops
+   for fine-tuned Qwen models, and cut CHURRO-3B's from 5 to 0 (untuned) and 6 to 1 (fine-tuned).
+   CHURRO-3B's corpus CER fell from 0.38 to 0.27, with the median unchanged (see [Check transcriptions without ground truth](#check-transcriptions-without-ground-truth-optional)).
+
+### Time and GPU
+
+| | Whole pages | Lines |
+|---|---|---|
+| Training, per example per epoch | ~1.8 s | ~0.26 s |
+| 3 epochs on 1,000 examples | ~90 min | ~13 min |
+| Transcribing, per example | 10–60 s (batch 4) | ~0.25 s (batch 32) |
+| Peak GPU memory (LoRA, bf16) | 11–21 GB | 11–13 GB |
+
+The memory figures mean that a 40 GB A100 is enough for 3B models. A 40 GB MIG
+slice should also be enough for one-GPU jobs (not tested). Times are for Qwen2.5-VL-3B
+with images of at most 1,536 px, LoRA r=16 and 3 epochs; larger models take longer. Page
+transcription time depends on how much text is on the page: loops and long
+newspaper pages take longest. The whole experiment (35 runs, plus the extra
+decoding and checking runs) used about 29 A100-hours. To reproduce or extend
+it, see `experiments/learning_curves.py`.
+
+### Which languages have enough data?
+
+Counts of openly available training pages in CHURRO-DS and HTR-United, from
+`python find_data.py --overview`. HTR-United line counts are converted to pages at about 30
+lines per page. *Amount* follows the curves above: **plenty** (1,000+ pages) is enough
+for a solid handwriting model, and **good** (250+) covers most of the gain for print, or
+a useful head start for handwriting. 29 more languages have less ("some" or "little").
+Run `find_data.py --overview` for the full list, or use the `find-training-data` skill
+to look for a specific period, script or kind of document.
+
+| language | handwriting pages | print pages | HTR-United lines | period | amount |
+|---|---|---|---|---|---|
+| French | 18,299 | 25,709 | 858,058 | 8th-21st c. | plenty |
+| German | 7,829 | 24,200 | 221,377 | 8th-20th c. | plenty |
+| Dutch | 19,899 | 2,956 | 467,768 | 8th-20th c. | plenty |
+| Latin | 11,340 | 6,534 | 225,226 | 8th-20th c. | plenty |
+| Spanish | 5,745 | 8,649 | 46,432 | 10th-20th c. | plenty |
+| English | 6,713 | 2,850 | 100,517 | 15th-20th c. | plenty |
+| Chinese | 5,095 | 6 | 1,248 | 13th-20th c. | plenty |
+| Czech | 122 | 3,129 | 1,314 | 15th-20th c. | plenty |
+| Arabic | 2,922 | 0 | 13,974 | 12th-20th c. | plenty |
+| Polish | 0 | 2,765 | 1,314 | 17th-20th c. | plenty |
+| Japanese | 832 | 1,894 | 0 | 19th-19th c. | plenty |
+| Slovenian | 0 | 2,663 | 0 | 19th-19th c. | plenty |
+| Italian | 629 | 934 | 16,998 | 11th-20th c. | plenty |
+| Greek | 685 | 137 | 11,568 | 9th-20th c. | good |
+| Swedish | 499 | 210 | 213 | 10th-19th c. | good |
+| Bulgarian | 0 | 677 | 0 | 19th-19th c. | good |
+| Sanskrit | 122 | 531 | 1,444 | 19th-20th c. | good |
+| Portuguese | 145 | 493 | 18,374 | 13th-20th c. | good |
+| Khmer | 562 | 0 | 0 | ? | good |
+| Norwegian | 381 | 0 | 0 | 20th-20th c. | good |
+| Syriac | 362 | 0 | 20,705 | 11th-16th c. | good |
+| Persian | 357 | 0 | 0 | ? | good |
+| Vietnamese | 356 | 0 | 0 | 16th-16th c. | good |
+| Hebrew | 297 | 44 | 13,782 | 10th-19th c. | good |
+| Finnish | 45 | 223 | 0 | 19th-19th c. | good |
+
+Historical varieties are counted under the modern language (Old French under French).
+Periods are approximate. CHURRO-DS is for research use only; HTR-United datasets have
+their own licenses. **Coptic, Icelandic and Old Norse** have no data in either catalog.
+
+### Caveats
+
+- One random subset per size above 100 examples. Repeated runs at 50–500 examples
+  suggest the curves are stable, but single points can be off by a few points.
+- One model (Qwen2.5-VL-3B), with the same settings at every size (LoRA r=16, learning
+  rate 1e-4, 3 epochs), not tuned per size. Larger models and more epochs for small
+  datasets may do better.
+- CHURRO-3B was trained on CHURRO-DS's training split, which comes from the same
+  collections as the test pages (but not the same pages). On a collection it has never
+  seen, expect it to do worse than shown here.
+- Long newspaper pages (up to 38,000 characters) don't fit in `max_new_tokens: 2048`.
+  On the English test set, the corpus CER is therefore about 0.6 for every model. Medians,
+  and the "fit" columns in `results.csv` (pages under 5,000 characters), avoid this.
+- CER here is case- and whitespace-sensitive. NLS (in `results.csv`, as reported by
+  CHURRO) ignores both.
 
 ## The config file
 
@@ -396,6 +598,8 @@ only. If your data is sensitive, check the file names before publishing.
   there: re-export from eScriptorium with *Include images* ticked, or set
   `data.image_path`. METS files and duplicate versions of the same page are
   skipped on purpose.
+- **`N answer(s) hit max_new_tokens`** – `predict.py` says how many were repetition
+  loops and how many were cut off. See [Check transcriptions without ground truth](#check-transcriptions-without-ground-truth-optional).
 - **Tracking runs with Weights & Biases** – set `report_to: wandb` and
   `export WANDB_MODE=offline` in the Slurm script. Afterwards, upload from the login node with `wandb sync wandb/offline-run-*`.
 
@@ -413,10 +617,12 @@ only. If your data is sensitive, check the file names before publishing.
 | `train.py` / `train.slurm` | fine-tune with LoRA/QLoRA |
 | `job_env.sh` | shared Slurm job setup: environment, offline mode, GPU checks |
 | `predict.py` / `predict.slurm` | score on the test split, or run on new images |
+| `verify.py` / `verify.slurm` | optional: check transcriptions or training pages against the page image (ocr-decision-0.8b) |
 | `merge.py` | merge a LoRA adapter into the base model |
 | `data.py` | load Hub, folder or XML data, build chat messages |
 | `htr_xml.py` | read ALTO and PAGE XML; crop lines and regions |
 | `common.py` | model loading and the training collator |
+| `experiments/` | the learning-curve experiment behind [Usage](#usage-how-much-data-and-time): runner, configs, results, charts |
 | `configs/` | example configs: smoke test, cookbook reproduction, your own folder, ALTO/PAGE lines, a CHURRO subset |
 
 ## Further reading

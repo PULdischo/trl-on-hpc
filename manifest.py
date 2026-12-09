@@ -49,7 +49,7 @@ def _hub_source(cfg: dict) -> dict:
                 except yaml.YAMLError:
                     pass
     info.setdefault("license", KNOWN_LICENSES.get(repo, "see the dataset card"))
-    for key in ("config", "train_split", "eval_split", "test_split", "data_files", "filters"):
+    for key in ("config", "train_split", "eval_split", "test_split", "data_files", "filters", "exclude"):
         if cfg.get(key):
             info[key] = cfg[key]
     return info
@@ -110,7 +110,7 @@ def _local_source(cfg: dict) -> dict:
     path = Path(cfg["path"])
     info = {"type": cfg.get("source", "folder"), "path": str(path), **_origin(path.resolve()),
             **_htr_united_card(path.resolve())}
-    for key in ("unit", "include_types", "exclude_types", "xml_exclude", "mask_lines", "prompt"):
+    for key in ("unit", "include_types", "exclude_types", "xml_exclude", "mask_lines", "prompt", "exclude"):
         if key in cfg:
             info[key] = cfg[key]
     return info

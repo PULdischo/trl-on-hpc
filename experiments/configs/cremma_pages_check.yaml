@@ -1,0 +1,11 @@
+# Whole CREMMA Medieval pages, for checking the training data with verify.py (not for training).
+model:
+  name: Qwen/Qwen2.5-VL-3B-Instruct
+data:
+  source: xml
+  path: data/cremma-medieval/data
+  unit: page
+  xml_exclude: ["*.chocomufin.xml"]
+  eval_fraction: 0.0
+  test_fraction: 0.0
+  max_image_size: 1536
