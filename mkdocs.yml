@@ -80,6 +80,7 @@ nav:
 - Case studies:
   - case-studies/index.md
   - case-studies/old-norse.md
+  - case-studies/dutch-archives.md
 - Reference:
   - reference/config.md
   - reference/troubleshooting.md

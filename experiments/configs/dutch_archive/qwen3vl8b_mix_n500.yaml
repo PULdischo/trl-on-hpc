@@ -15,7 +15,6 @@ data:
     - StampZone
     - MusicZone
     - DamageZone
-    max_image_size: 1536
     max_train_samples: 500
     subset_seed: 1
   - source: hub
@@ -31,10 +30,10 @@ data:
     filters:
     - main_language: Dutch
       document_type: handwriting
-    churro_output: text
-    max_image_size: 1536
     max_train_samples: 1000
     subset_seed: 1
+  max_image_size: 1536
+  churro_output: text
   prompt: Transcribe all the text on this page, line by line. Keep the original spelling
     and abbreviations.
 lora:

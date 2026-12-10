@@ -1,4 +1,4 @@
-# 5. Data formats and options
+# Data formats and options
 
 This page is the reference for everything [the walkthrough](walkthrough.md)
 uses, and for other kinds of data. Put your data under `data/` (this folder is

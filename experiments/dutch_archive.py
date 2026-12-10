@@ -72,10 +72,15 @@ def _inventory(xml: Path) -> str:
 def _link(xmls: list[Path], dest: Path) -> None:
     dest.mkdir(parents=True, exist_ok=True)
     for x in xmls:
-        for f in (x, x.with_suffix(".jpg")):
+        # the Zenodo zips keep images one folder above the PAGE XML (gt/<name>.jpg, gt/page/<name>.xml)
+        img = next((p for p in (x.with_suffix(".jpg"), x.parent.parent / f"{x.stem}.jpg") if p.exists()), None)
+        if img is None:
+            raise FileNotFoundError(f"no image for {x}")
+        for f in (x, img):
             link = dest / f.name
-            if not link.exists():
-                link.symlink_to(f)
+            if link.is_symlink() or link.exists():
+                link.unlink()
+            link.symlink_to(f)
 
 
 @app.command()
@@ -128,6 +133,11 @@ def make(run: str, test: str = "archive") -> dict:
         data = _xml_source(KOL, model)
     else:  # CHURRO's own Dutch handwriting dev + test pages
         data = _churro_nl(model, None, test=True)
+    # image size and CHURRO output format are read from the top of `data:` only, not from inside a source
+    for src in data.get("sources", []):
+        for key in ("max_image_size", "churro_output"):
+            if key in src:
+                data[key] = src.pop(key)
     if model == CHURRO3B:
         data |= {"system_prompt": CHURRO_SYSTEM, "prompt": ""}
     else:
@@ -166,7 +176,8 @@ def configs():
 
 # measured on A100: seconds per page per epoch (Spanish CHURRO pages, Dutch pages are denser)
 TRAIN_S = {QWEN8B: 1.5, CHURRO3B: 2.8}
-PRED_MIN = {QWEN8B: 35, CHURRO3B: 50}  # 60 test pages
+PRED_MIN = {QWEN8B: 35, CHURRO3B: 50}  # 60 test pages; lightly trained models that loop take ~100 (use --pred-minutes)
+CHURRO_TRAIN_S = 2.5  # CHURRO Dutch pages carry ~2x the text of a Staten-Generaal page
 
 
 def _time(minutes: float) -> list[str]:
@@ -178,7 +189,9 @@ def _time(minutes: float) -> list[str]:
 
 @app.command()
 def submit(stage: int = typer.Option(1), other_tests: bool = typer.Option(False, help="B4: also test on Kolonien and CHURRO Dutch"),
-           only: str = typer.Option("", help="comma-separated run names"), dry_run: bool = typer.Option(False)):  # fmt: skip
+           only: str = typer.Option("", help="comma-separated run names"),
+           pred_minutes: float = typer.Option(0, help="override the expected prediction time (minutes)"),
+           dry_run: bool = typer.Option(False)):  # fmt: skip
     queued = set(subprocess.run(["squeue", "--me", "-h", "-o", "%j"], capture_output=True, text=True).stdout.split())
     for run, (model, n, extra) in RUNS.items():
         if extra["stage"] != stage or (only and run not in only.split(",")):
@@ -187,16 +200,16 @@ def submit(stage: int = typer.Option(1), other_tests: bool = typer.Option(False,
         adapter = f"experiments/runs/{NAME}/{run}/final"
         tid = None
         if n and not (ROOT / adapter).exists() and f"nl-{run}" not in queued:
-            pages = n + extra.get("churro", 0)
+            secs = 3 * (n * TRAIN_S[model] + extra.get("churro", 0) * CHURRO_TRAIN_S)
             tid = _sbatch(["--constraint=gpu80", f"--job-name=nl-{run}", "--gres=gpu:1",
-                           *_time(pages * 3 * TRAIN_S[model] / 60 + 10), "train.slurm", str(cfg_path(run).relative_to(ROOT))], dry_run)  # fmt: skip
+                           *_time(secs / 60 + 10), "train.slurm", str(cfg_path(run).relative_to(ROOT))], dry_run)  # fmt: skip
         for test in tests:
             out = EXP / "predictions" / NAME / (run if test == "archive" else f"{run}__{test}")
             if out.with_suffix(".summary.json").exists() or f"nl-{run}-{test}" in queued:
                 continue
             out.parent.mkdir(parents=True, exist_ok=True)
             dep = [f"--dependency=afterok:{tid}"] if tid else []
-            _sbatch(["--constraint=gpu80", f"--job-name=nl-{run}-{test}", "--gres=gpu:1", *_time(PRED_MIN[model]), *dep,
+            _sbatch(["--constraint=gpu80", f"--job-name=nl-{run}-{test}", "--gres=gpu:1", *_time(pred_minutes or PRED_MIN[model]), *dep,
                      "predict.slurm", str(cfg_path(run, test).relative_to(ROOT)),
                      *(["--adapter", adapter] if n else ["--no-adapter"]),
                      "--batch-size", "4", "--out", str(out.with_suffix(".jsonl").relative_to(ROOT))], dry_run)  # fmt: skip

@@ -756,3 +756,29 @@ become the full-vision-tower regex.
 - Which Kurrent set to use?
 - Whether R6 (the Menota/handrit importer) is worth building now, or only if
   A1's curve is still falling at full Bifrost size.
+
+### Case B stage 1 results (2026-12-10)
+
+56 scored test pages (60 minus 4 blank), 55 inventory numbers held out. Write-up:
+docs/case-studies/dutch-archives.md. Raw: experiments/dutch_archive_results.csv.
+
+| Run | CER | median | >0.5 | capped |
+|---|---|---|---|---|
+| 8B n0 | 0.671 | 0.299 | 18 | 10 |
+| 8B n50 | 1.033 | 0.356 | 22 | 15 |
+| 8B n100 | 0.995 | 0.286 | 21 | 13 |
+| 8B n500 | 0.496 | 0.180 | 11 | 5 |
+| 8B n100 + 1,000 CHURRO NL | 0.344 | 0.198 | 8 | 2 |
+| CHURRO-3B n0 | 0.244 | 0.212 | 4 | 2 |
+| CHURRO-3B n100 | 0.343 | 0.177 | 9 | 1 |
+| CHURRO-3B n100, lr 5e-4 | 0.239 | 0.179 | 5 | 0 |
+| CHURRO-3B n500 | 0.170 | 0.126 | 3 | 0 |
+
+Incidents: split symlinks pointed at page/*.jpg (images are one folder up) — all
+first-round jobs failed in seconds; mix run ignored per-source max_image_size and
+timed out at 22% (92 s/step vs 12). Both fixed. 8B n50/n100 predictions need ~80 min
+(loops), not 35. Case B used 15.7 GPU-h in all, 10.9 in completed jobs.
+
+Stage 2 candidates: CHURRO-3B n500 lr 5e-4 (and n1000 = all 844 pages?), 8B mix
+n50/n500, B4 transfer to Koloniën + CHURRO NL test, frontier models on the 56 pages
+(CC BY 4.0, so API use is allowed).

@@ -8,7 +8,7 @@ pages or lines that were never trained on.
 | Case study | Material | Question | Status |
 |---|---|---|---|
 | [Old Norse manuscripts](old-norse.md) | medieval Icelandic manuscripts, diplomatic transcription (Bifrost, OICEN-HTR) | can 8 transcribed pages teach unseen conventions? | done |
-| Dutch archives | 17th–18th-century Dutch archival handwriting (Staten-Generaal, Koloniën) | own pages vs CHURRO-3B vs CHURRO-DS mix | running |
+| [Dutch archives](dutch-archives.md) | 17th–18th-century Dutch archival handwriting (States General) | general model vs specialist (CHURRO-3B) vs adding public data, on whole pages | first stage done |
 
 The design of each study, and the runs behind it, are in
 [`experiments/CASE_STUDIES_PLAN.md`](https://github.com/PULdischo/trl-on-hpc/blob/main/experiments/CASE_STUDIES_PLAN.md).

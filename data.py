@@ -54,6 +54,10 @@ CANONICAL = ["image", "prompt", "response", "crop", "polygon", "page_size", "sou
 LIMITS = (("train", "max_train_samples"), ("eval", "max_eval_samples"), ("test", "max_test_samples"))
 
 
+# read by Formatter from the top of `data:` only, so they cannot differ between sources
+SHARED_ONLY = {"max_image_size", "system_prompt", "churro_output"}
+
+
 def load_splits(data_cfg: dict) -> DatasetDict:
     """Return a DatasetDict with any of the keys ``train``, ``eval``, ``test``.
 
@@ -66,6 +70,11 @@ def load_splits(data_cfg: dict) -> DatasetDict:
     if not sources:
         return _limit(_load_source(shared), data_cfg)
 
+    for i, src in enumerate(sources):
+        ignored = sorted(set(src) & SHARED_ONLY)
+        if ignored:
+            print(f"  WARNING: source {i + 1} sets {', '.join(ignored)}, which only work outside `sources:` "
+                  "(they apply to every source); this setting is ignored")
     parts: dict[str, list] = {}
     for i, src in enumerate(sources):
         cfg = {k: v for k, v in shared.items() if k not in dict(LIMITS).values()} | src
