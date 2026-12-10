@@ -229,9 +229,12 @@ def collect():
     from analysis import char_class_report
 
     rows = []
-    for f in sorted((EXP / "predictions" / NAME).glob("*.jsonl")):
+    api = sorted((EXP / "predictions" / "api" / NAME).glob("*.jsonl"))  # api_predict.py on the same test pages
+    for f in sorted((EXP / "predictions" / NAME).glob("*.jsonl")) + api:
         recs = _records(f)
         run, _, test = f.stem.partition("__")
+        if f in api:
+            run, test = f"api:{f.stem}", ""
         ref = sum(max(len(r["reference"]), 1) for r in recs)
         cers = sorted(r["cer"] for r in recs)
         rows.append({"run": run, "test": test or "staten-generaal", "pages": len(recs),

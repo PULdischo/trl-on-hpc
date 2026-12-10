@@ -154,6 +154,11 @@ def summarize(path: Path, model: str, config: str, shots: int, max_tokens: int) 
     return summary
 
 
+@app.callback()
+def main():
+    """Score frontier API models on a config's test split."""
+
+
 @app.command()
 def run(
     configs: list[Path] = typer.Argument(..., help="Test-set configs (their test split is used)"),

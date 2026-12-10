@@ -782,3 +782,8 @@ timed out at 22% (92 s/step vs 12). Both fixed. 8B n50/n100 predictions need ~80
 Stage 2 candidates: CHURRO-3B n500 lr 5e-4 (and n1000 = all 844 pages?), 8B mix
 n50/n500, B4 transfer to Koloniën + CHURRO NL test, frontier models on the 56 pages
 (CC BY 4.0, so API use is allowed).
+
+Frontier models on the same 56 pages (api_predict.py, 4,096 tokens, k=3 from train):
+GPT-6.2 0.128/0.116 CER, median 0.084/0.084; Claude Opus 5.5 0.163/0.152, median
+0.104/0.099; Gemini 3.1 Pro 0.338/0.337, median 0.117/0.086 (4 dash/dot loops).
+2.2M input + 0.3M output tokens. Frontier > CHURRO-3B n500 (median 0.126) on this material.
