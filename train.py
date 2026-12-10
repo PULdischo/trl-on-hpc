@@ -16,7 +16,7 @@ import typer
 from peft import LoraConfig
 from trl import SFTConfig, SFTTrainer
 
-from common import VLMCollator, go_offline, load_config, load_model_and_processor
+from common import VLMCollator, go_offline, load_config, load_model_and_processor, lora_targets
 from data import Formatter, MixedRows, load_splits
 from manifest import model_card_section, write_manifest
 
@@ -72,7 +72,7 @@ def main(
             r=lora_cfg.get("r", 8),
             lora_alpha=lora_cfg.get("alpha", 16),
             lora_dropout=lora_cfg.get("dropout", 0.05),
-            target_modules=lora_cfg.get("target_modules", "all-linear"),
+            target_modules=lora_targets(lora_cfg.get("target_modules", "all-linear")),
             bias="none",
             task_type="CAUSAL_LM",
         )

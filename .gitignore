@@ -15,3 +15,6 @@ checks/
 experiments/runs/
 experiments/predictions/
 experiments/submitted.log
+
+# secrets
+.env

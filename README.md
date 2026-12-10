@@ -44,6 +44,44 @@ which trains a transcription model from an eScriptorium export, from CHURRO-DS, 
  python fetch.py to-hub ...     ◄──   outputs/<run>/final  (your LoRA adapter)
 ```
 
+## Why TRL?
+
+Several open-source tools fine-tune models. A
+[2026 survey of the four most used](https://dev.to/ultraduneai/eval-003-fine-tuning-in-2026-axolotl-vs-unsloth-vs-trl-vs-llama-factory-2ohg)
+(an opinion piece, not a benchmark) sums them up roughly like this:
+
+| Tool | Strong at | Weaker at |
+|---|---|---|
+| [LLaMA-Factory](https://github.com/hiyouga/LLaMA-Factory) | Quick start with a web interface; the widest range of supported models, including vision-language models | Uneven documentation; harder to debug |
+| [Unsloth](https://github.com/unslothai/unsloth) | Speed and memory on one or two GPUs | New model types can lag; multi-node training still maturing |
+| [Axolotl](https://github.com/axolotl-ai-cloud/axolotl) | Reproducible YAML configs; multi-GPU and multi-node training | Complex configs; smaller community |
+| [TRL](https://huggingface.co/docs/trl) | Training methods beyond plain fine-tuning (preference and reinforcement learning: DPO, GRPO); close fit with the rest of Hugging Face | Slower than specialised tools; its API changes often |
+
+We use TRL because of what this repo needs to do, not because it is fastest:
+
+- **New models work as soon as Hugging Face supports them.** TRL is maintained by
+  Hugging Face alongside `transformers` and `peft`. Qwen3-VL and other new
+  vision-language models train here as soon as `transformers` can load them, without
+  waiting for another tool to add them.
+- **It is a library, not an application.** Archival data needs code that tools with
+  a fixed config format don't offer: cutting lines out of ALTO/PAGE XML, masking
+  neighbouring lines, mapping one source's transcription conventions to another's,
+  and training only on the transcription, not the prompt. Here that is ordinary
+  Python (`htr_xml.py`, `data.py`, `common.py`) around TRL's `SFTTrainer`.
+- **It runs as plain Slurm jobs.** There is no web interface or server: a job reads
+  a YAML file, trains offline on a compute node and writes an adapter.
+- **There is room to grow.** The same library offers preference training (DPO) and
+  reinforcement learning (GRPO). These could, for example, train a model on
+  scholars' choices between two transcriptions, or reward accurate transcription
+  directly, without changing tools.
+
+The costs are the ones the survey names:
+- **Speed.** Unsloth is faster on one GPU. Our runs are short enough (minutes to a
+  few hours on one A100) that this has not mattered.
+- **Changing APIs.** `environment.yml` pins the versions this repo is tested with
+  (TRL 1.19, transformers 5.27, PEFT 0.22). Upgrade them together, and re-run the
+  smoke test (section 3) afterwards.
+
 ## 1. Connect to the cluster
 
 You need a Research Computing account:
@@ -115,8 +153,8 @@ actually used. Use that to size your next request.
 | Cluster | Ask for | Gets you |
 |---|---|---|
 | Adroit | `--gres=gpu:1` | an A100 40 GB or 80 GB |
-| Della | `--constraint=gpu80` | an A100 80 GB. Needed for 7B models |
-| Della | `--constraint="gpu40&nomig"` | a whole A100 40 GB. Fine for 2-4B models |
+| Della | `--constraint=gpu80` | an A100 80 GB. Needed for models above ~10B (27B and up: 4-bit for training, or 2 GPUs for prediction) |
+| Della | `--constraint="gpu40&nomig"` | a whole A100 40 GB. Fine for 2–8B models with LoRA (Qwen3-VL-8B peaked at 31 GB) |
 
 On Della, a bare `--gres=gpu:1` may give you a *MIG slice*: one share of an
 A100 that is split between users. That works for single-GPU jobs, but not for
@@ -137,6 +175,10 @@ There are three routes:
 | [A](#route-a-your-escriptorium-transcriptions) | pages transcribed in eScriptorium (or Transkribus) | your own lines or pages | you have at least ~10 checked pages (≈ 250 lines) |
 | [B](#route-b-no-transcriptions-yet-start-from-churro-ds) | few or no transcriptions | pages from CHURRO-DS | CHURRO-DS covers your language, period and script |
 | [C](#route-c-both-measured-on-your-own-pages) | some transcribed pages | your pages + CHURRO-DS pages | you want more training data than you have transcribed |
+
+The example configs fine-tune **Qwen3-VL-8B**. Before you transcribe hundreds of pages, check
+[Which model?](#which-model-bigger-open-models-and-frontier-apis): a specialist (CHURRO-3B) or a
+frontier model may already read your material well enough.
 
 Every route scores the model *before* and *after* training on the same test pages,
 so you can tell whether training helped. The numbers in
@@ -502,6 +544,33 @@ data:
 The model then trains on all of them together. Use `max_train_samples` inside a
 source to cap how much it contributes.
 
+**Sources with different transcription conventions.** If one source writes letter
+forms (ſ, ꞇ, ı) where yours writes plain letters (s, t, i), the model learns both and
+is scored wrong on every one. Map them while loading, in that source's settings
+(XML sources):
+
+```yaml
+    char_map: {"ı": "i", "ꞇ": "t", "ſ": "s", "ꝩ": "v", "ꝺ": "d"}
+```
+
+To find such differences, compare how often each character occurs in the two sources.
+
+**Ground truth whose images are on handrit.is.** Some published Old Norse–Icelandic
+ground truth (e.g. [OICEN-HTR](https://zenodo.org/records/15389282)) ships without
+images. `handrit.py` lists a manuscript's images from its catalogue record, downloads
+them (one per second) under the names the XML expects, and checks that each image
+has the size the line coordinates assume. handrit.is publishes no reuse licence:
+check the terms for your use first, and do not redistribute the images.
+
+```bash
+python handrit.py images "AM 519 a 4to"
+python handrit.py fetch "AM 519 a 4to" data/oicen/gt/AlexS --name "AlexS-{n:03d}.jpg"
+python handrit.py check data/oicen/gt/AlexS
+```
+
+If `check` reports a mismatch, the ground truth was made on a different crop or scan,
+and its line coordinates will not fit the downloaded image.
+
 ### Check your training data (optional)
 
 Exports often contain pages that will teach the model the wrong thing: pages that
@@ -648,7 +717,7 @@ What this means in practice:
    10.5% on medieval manuscripts. On Spanish handwriting, 1,000 whole pages gave 24%.
    These are different collections, so this is not a controlled comparison, but
    the gap is large. Line-level training gives the model one small, clear task per example.
-2. **Check for a specialist model first.** If your language and period are in
+2. **Check for a specialist model first** (see also [Which model?](#which-model-bigger-open-models-and-frontier-apis)). If your language and period are in
    CHURRO-DS, `stanford-oval/churro-3B` starts at a median CER of 17% on Spanish
    handwriting. That is better than Qwen2.5-VL-3B fine-tuned on 1,000 pages. Fine-tuning
    CHURRO-3B on 100 more pages of the same kind of material did not improve it. Use
@@ -685,6 +754,142 @@ transcription time depends on how much text is on the page: loops and long
 newspaper pages take longest. The whole experiment (35 runs, plus the extra
 decoding and checking runs) used about 29 A100-hours. To reproduce or extend
 it, see `experiments/learning_curves.py`.
+
+### Which model? Bigger open models and frontier APIs
+
+We also compared other models on the same test items. With no training, we ran
+three larger open models and three frontier models through the Princeton AI
+Sandbox. The frontier models were given either no examples or 3 transcribed
+example pages in the prompt (k=3). Qwen3-VL-8B was also fine-tuned on one point
+of each curve. The table gives median CER; *failed* counts pages that looped,
+were cut off, came back empty or were refused (out of 60). The full table is in
+`experiments/size_results.csv`, and the design is in `experiments/CASE_STUDIES_PLAN.md`.
+
+| Model | Spanish handwriting | failed | English print | failed | Medieval lines |
+|---|---|---|---|---|---|
+| Qwen2.5-VL-3B, untrained → fine-tuned* | 0.49 → 0.37 | 13 → 12 | 0.044 → 0.028 | 11 → 12 | 0.31 → **0.103** |
+| CHURRO-3B (specialist), untrained | 0.17 | 5 | **0.009** | 12 | – |
+| **Qwen3-VL-8B**, untrained → fine-tuned* | 0.335 → 0.325 | 15 → 20 | 0.030 → 0.020 | 13 → 12 | 0.28 → **0.108** |
+| Qwen3.8-27B, untrained | 0.40 | 18 | 0.033 | 11 | 0.29 |
+| Qwen4-35B-A3B (MoE), untrained | 0.37 | 11 | 0.034 | 13 | 0.36 |
+| Claude Opus 5.5, k=0 / k=3 | 0.163 / 0.147 | 1 / 0 | 0.024 / **0.009** | 1 / 0 | 0.111 / **0.103** |
+| Gemini 3.1 Pro (preview), k=0 / k=3 | 0.143 / **0.139** | 0 / 1 | 0.037 / 0.031 | **13** / 7 | 0.158 / 0.133 |
+| GPT-6.2, k=0 / k=3 | **0.140** / 0.142 | 0 / 0 | 0.033 / 0.025 | 0 / 0 | 0.171 / 0.158 |
+
+\* fine-tuned on 100 Spanish pages, 50 print pages or 1,000 lines. Medieval lines: the 200
+lines the API models were given. k=3 rows for pages: 30 pages.
+
+**What we found:**
+
+- **Bigger open models don't help much.**
+  - Qwen3-VL-8B reads better than Qwen2.5-VL-3B with no training (Spanish
+    handwriting 0.335 vs 0.49), trains just as fast, and fits on a 40 GB A100.
+  - The 27B and 35B models were no better than the 8B, and took 4–5× as long
+    per page (52–81 s vs 15 s).
+  - After fine-tuning, the 8B and the 3B end up in the same place
+    (lines 0.108 vs 0.103).
+- **A specialist beats size.**
+  - CHURRO-3B, trained on historical documents, beat every general open model
+    up to 35B on Spanish handwriting and on print.
+- **Frontier models read handwriting best with no training, and rarely fail.**
+  - On Spanish handwriting, all three (0.14–0.16) beat CHURRO-3B (0.17), and
+    beat the 3B fine-tuned on 1,000 pages (0.24).
+  - Every open model looped or was cut off on 11–20 of 60 handwritten pages.
+    The frontier models failed on 0–1.
+- **On medieval lines, only Claude matched a model fine-tuned on 1,000 lines.**
+  - Transcription conventions (abbreviations, special characters) are learned
+    from your data. 3 examples in the prompt helped every API model, but not
+    enough for Gemini or GPT to catch up.
+- **Gemini refused 12 of 60 English print pages.**
+  - The pages are 19th-century and public domain, but Gemini flagged them as
+    "recitation" of copyrighted text. Check refusals if you send printed books
+    to an API.
+
+**Recommendations:**
+
+1. **Default to Qwen3-VL-8B** for fine-tuning. The example configs use it,
+   with `target_modules: preset:language+vision_mlp`.
+2. **Try a specialist first.** If CHURRO-DS covers your material, start with
+   CHURRO-3B (route C in section 4).
+3. **Run a frontier model on 20–50 of your test pages before you transcribe
+   hundreds**, with `api_predict.py` (see below).
+   - If it is already good enough and your material may be sent to an API,
+     that may be all you need.
+   - Fine-tuning pays off when:
+     - your conventions are specific: diplomatic transcription, abbreviations,
+       special characters;
+     - you have many pages to transcribe (cost and time per page);
+     - your material cannot leave the cluster;
+     - you need a model that will not change under you. API models are
+       updated without notice, and "preview" models disappear.
+4. **Use `retry_loops`** with local models on whole pages. Loops are the main
+   way they fail.
+
+**Comparing with frontier models yourself.**
+- [`api_predict.py`](api_predict.py) sends the test split of any config to
+  API models and scores the answers exactly like `predict.py`.
+- It runs on a login or vis node (internet, no GPU). The key goes in `.env`
+  as `AI_SANDBOX_KEY=...`. `.env` is git-ignored; keep it `chmod 600`.
+- Each item goes to all models at once, so a budget limit cuts all models
+  off at the same point. Re-running resumes where it stopped.
+
+```bash
+python api_predict.py run configs/my_pages.yaml \
+    --model claude-opus-5-5 --model gpt-6.2-sol --model gemini-3.1-pro-preview \
+    --shots 0 --shots 3 --limit my_pages=50
+# then: send again the answers that hit the token limit, with a higher one
+python api_predict.py run configs/my_pages.yaml --model ... --redo-capped --max-tokens 16384
+```
+
+Only send material you are allowed to share with the provider: check its
+rights and the Sandbox's data terms first. Our run (about 1,700 requests, 4.2M input and
+0.8M output tokens) stayed well within the Sandbox's $250/month limit. The open-model
+runs took 10.5 A100-hours (`experiments/model_size.py`).
+
+### Case study: Old Norse manuscripts from 8 transcribed pages
+
+Can a few transcribed pages teach a model a script and a set of conventions it has never
+seen? We used [Bifrost](https://zenodo.org/records/15366896) (CC BY 4.0), which has
+lines from medieval Icelandic manuscripts in a strictly diplomatic transcription:
+abbreviation marks, MUFI letters such as ꝼ ꝛ ⁊, and private-use characters.
+
+- **Training:** 423 lines from 8 pages of AM 242 fol and AM 334 fol.
+- **Testing:** 212 lines from other pages of the same two manuscripts, and
+  237 lines from two manuscripts never trained on (AM 132 fol, AM 519 a 4to).
+
+| Model | CER | trained-on manuscripts | unseen manuscripts | MUFI characters wrong |
+|---|---|---|---|---|
+| Qwen3-VL-8B, untrained | 0.43 | 0.42 | 0.43 | 100% |
+| Frontier models, no examples | 0.30–0.35 | | | 85–99% |
+| Frontier models, 3 example lines in the prompt | 0.23 | 0.21–0.22 | 0.23–0.24 | 69–76% |
+| Qwen3-VL-8B + 100 lines | 0.46–0.50 | | | 99% |
+| Qwen3-VL-8B + 200 lines | 0.28 | 0.26 | 0.31 | 67% |
+| Qwen3-VL-8B + 423 lines, 3 epochs | 0.19 | 0.15 | 0.24 | 37% |
+| Qwen3-VL-8B + 423 lines, 6 epochs | 0.16 | 0.10 | 0.21 | 21% |
+| **Qwen3-VL-8B + 423 lines, 10 epochs** | **0.14** | **0.09** | **0.20** | **19%** |
+
+**What this shows:**
+
+- **Unusual conventions are where fine-tuning pays off.** Eight pages were
+  enough to beat every frontier model, also on manuscripts never trained on.
+  The difference is mostly in special characters and abbreviation marks,
+  which three examples in a prompt can't teach.
+- **Below about 200 lines, training can make things worse.** At 100 lines
+  the model began to imitate the conventions without being able to read them.
+- **With little data, train longer.** 6 epochs instead of 3 cut errors by a
+  fifth; 8 and 10 epochs helped only a little more (0.152, 0.144). Use
+  `num_train_epochs: 6` to `10` when you have fewer than about 500 lines.
+  Beyond that, more transcribed lines help more than more epochs.
+- **Related material helps only alongside your own lines.** 1,000 medieval
+  French lines (CREMMA) taught none of the Old Norse letters. Added to the
+  423 Bifrost lines, they helped about as much as 3 more epochs did.
+- **High-resolution scans make line training slow.** Bifrost's 4,500-px pages
+  took about 1.4 s per line per epoch, against 0.2 s for CREMMA. Set
+  `max_image_size` (e.g. 1536) if your images are that large.
+
+Details and next steps (more data from OICEN-HTR, and printed Icelandic) are in
+`experiments/CASE_STUDIES_PLAN.md`; the runner is `experiments/icelandic.py`, and
+`python analysis.py <predictions.jsonl>` breaks errors down by kind of character.
 
 ### Which languages have enough data?
 
@@ -726,15 +931,18 @@ to look for a specific period, script or kind of document.
 
 Historical varieties are counted under the modern language (Old French under French).
 Periods are approximate. CHURRO-DS is for research use only; HTR-United datasets have
-their own licenses. **Coptic, Icelandic and Old Norse** have no data in either catalog.
+their own licenses. **Coptic, Icelandic and Old Norse** have no data in either catalog (for Old Norse, see the case study above: Bifrost and OICEN-HTR on Zenodo).
 
 ### Caveats
 
 - One random subset per size above 100 examples. Repeated runs at 50–500 examples
   suggest the curves are stable, but single points can be off by a few points.
-- One model (Qwen2.5-VL-3B), with the same settings at every size (LoRA r=16, learning
-  rate 1e-4, 3 epochs), not tuned per size. Larger models and more epochs for small
-  datasets may do better.
+- The curves use one model (Qwen2.5-VL-3B), with the same settings at every size (LoRA r=16,
+  learning rate 1e-4, 3 epochs), not tuned per size. Other models were compared at one
+  size each ([Which model?](#which-model-bigger-open-models-and-frontier-apis)), with one seed.
+- In that comparison, the API models were told to output only the transcription (a system
+  line the local models did not get). Untrained local models sometimes describe the image
+  instead, which raises their error rate.
 - CHURRO-3B was trained on CHURRO-DS's training split, which comes from the same
   collections as the test pages (but not the same pages). On a collection it has never
   seen, expect it to do worse than shown here.
@@ -748,9 +956,9 @@ their own licenses. **Coptic, Icelandic and Old Norse** have no data in either c
 
 | Section | What it controls |
 |---|---|
-| `model` | `name` (any Hub model id), `quantization` (`none`, `4bit` = QLoRA, `8bit`), `attn_implementation`, and for Qwen models `min_pixels`/`max_pixels` |
+| `model` | `name` (any Hub model id), `quantization` (`none`, `4bit` = QLoRA, `8bit`), `attn_implementation`, and for Qwen models `min_pixels`/`max_pixels`. `chat_template_kwargs` (e.g. `{enable_thinking: false}` for Qwen3.5+ models that would otherwise "think" first), `tokenizer_subfolder` (use a repo's plain tokenizer instead of its custom code, e.g. `tokenizer-compat` for Qwen4), `max_memory_per_gpu` (e.g. `60GiB`, to split a large model evenly over several GPUs for prediction) |
 | `data` | where the data comes from (`hub`, `folder` or `xml`; or a `sources:` list to combine them). For `hub`: `data_files` (download only some files) and `filters` (keep matching rows). `churro_output` (`text` or `xml`) for CHURRO-DS. Also: column names, `prompt`, `system_prompt`, `max_image_size`, and `max_train_samples` / `max_eval_samples` / `max_test_samples`. For `xml`: `unit`, `include_types` / `exclude_types`, `xml_exclude`, `image_path`, `crop_padding`, `mask_lines`, `min_chars` |
-| `lora` | `r`, `alpha`, `dropout`, `target_modules`. Remove the whole section for full fine-tuning (needs much more memory) |
+| `lora` | `r`, `alpha`, `dropout`, `target_modules`: a list of layer names, a regex, or a preset: `preset:language+vision_mlp` (the default in the example configs), `preset:language`, `preset:vision`, `preset:vision_mlp`. Presets work across Qwen2.5-VL, Qwen3-VL and Qwen3.5+/4; a plain name list can silently miss the vision tower on Qwen3 models. Remove the whole section for full fine-tuning (needs much more memory) |
 | `training` | passed straight to TRL's [`SFTConfig`](https://huggingface.co/docs/trl/sft_trainer#trl.SFTConfig), so any `TrainingArguments` option works here |
 | `predict` | `max_new_tokens`, and optionally a different `quantization` for inference |
 | `train_on_prompt` | default `false`: the model is trained only on the answer, not on the prompt |
@@ -797,12 +1005,15 @@ their own licenses. **Coptic, Icelandic and Old Norse** have no data in either c
 | `train.py` / `train.slurm` | fine-tune with LoRA/QLoRA |
 | `job_env.sh` | shared Slurm job setup: environment, offline mode, GPU checks |
 | `predict.py` / `predict.slurm` | score on the test split, or run on new images |
+| `analysis.py` | break transcription errors down by kind of character (plain letters, special letters, abbreviation marks) |
+| `handrit.py` | list, download and size-check page images from handrit.is for existing PAGE/ALTO ground truth |
+| `api_predict.py` | score frontier models (Princeton AI Sandbox) on a config's test split, the same way as `predict.py` |
 | `verify.py` / `verify.slurm` | optional: check transcriptions or training pages against the page image (ocr-decision-0.8b) |
 | `merge.py` | merge a LoRA adapter into the base model |
 | `data.py` | load Hub, folder or XML data, build chat messages. `python data.py <config>` previews what a config reads |
 | `htr_xml.py` | read ALTO and PAGE XML; crop lines and regions |
 | `common.py` | model loading and the training collator |
-| `experiments/` | the learning-curve experiment behind [Usage](#usage-how-much-data-and-time): runner, configs, results, charts |
+| `experiments/` | the experiments behind [Usage](#usage-how-much-data-and-time): learning curves (`learning_curves.py`), model comparison (`model_size.py`), case-study plan (`CASE_STUDIES_PLAN.md`) and the Old Norse case study (`icelandic.py`), configs, results, charts |
 | `configs/` | example configs: smoke test; the walkthrough's `escriptorium_lines`, `escriptorium_plus_churro` and `churro3b_my_pages`; a CHURRO subset; an HTR-United dataset; a folder of images; the TRL cookbook (ChartQA) |
 
 ## Further reading

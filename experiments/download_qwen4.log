@@ -1,0 +1,9 @@
+== attempt 1 09:36:38
+╰──────────────────────────────────────────────────────────────────────────────╯
+RuntimeError: Task error: File reconstruction error: CAS Client Error: Format 
+error: I/O error: error decoding response body
+29
+== attempt 2 09:46:58
+Hugging Face cache: /scratch/gpfs/MM4/apjanco/.cache/huggingface/
+Downloaded Qwen/Qwen4-35B-A3B -> /scratch/gpfs/MM4/apjanco/.cache/huggingface/hub/models--Qwen--Qwen4-35B-A3B/snapshots/c93e56b88723044caa5fb44d752795e41f7a0cc8
+34

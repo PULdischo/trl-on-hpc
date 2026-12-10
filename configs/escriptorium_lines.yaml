@@ -8,11 +8,11 @@
 #   sbatch train.slurm configs/escriptorium_lines.yaml
 #   sbatch predict.slurm configs/escriptorium_lines.yaml --adapter outputs/escriptorium_lines/final
 #
-# Settings are the ones measured in the README's "Usage" section (Qwen2.5-VL-3B, LoRA r=16,
-# 3 epochs): about 0.26 s per line per epoch on an A100, so 3,000 lines take ~40 minutes.
+# Settings are the ones measured in the README's "Usage" section (LoRA r=16, 3 epochs). Qwen3-VL-8B
+# trained 1,000 lines in ~9 minutes on an A100 (about 0.18 s per line per epoch), so 3,000 lines take ~30 minutes.
 
 model:
-  name: Qwen/Qwen2.5-VL-3B-Instruct
+  name: Qwen/Qwen3-VL-8B-Instruct  # README: Which model?
   quantization: none
 
 data:
@@ -35,7 +35,7 @@ lora:
   r: 16
   alpha: 32
   dropout: 0.05
-  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+  target_modules: preset:language+vision_mlp  # language model + vision-tower MLPs (common.LORA_PRESETS)
 
 training:
   output_dir: outputs/escriptorium_lines

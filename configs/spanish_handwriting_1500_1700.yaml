@@ -2,7 +2,7 @@
 # Download (login node):  python fetch.py config configs/spanish_handwriting_1500_1700.yaml
 # Then:                   sbatch train.slurm configs/spanish_handwriting_1500_1700.yaml
 model:
-  name: Qwen/Qwen2.5-VL-3B-Instruct
+  name: Qwen/Qwen3-VL-8B-Instruct  # README: Which model?
   quantization: none
 data:
   sources:
@@ -38,14 +38,7 @@ lora:
   r: 16
   alpha: 32
   dropout: 0.05
-  target_modules:
-  - q_proj
-  - k_proj
-  - v_proj
-  - o_proj
-  - gate_proj
-  - up_proj
-  - down_proj
+  target_modules: preset:language+vision_mlp  # language model + vision-tower MLPs (common.LORA_PRESETS)
 training:
   output_dir: outputs/spanish_handwriting_1500_1700
   num_train_epochs: 1

@@ -1,0 +1,13 @@
+Hugging Face cache: /scratch/gpfs/MM4/apjanco/.cache/huggingface/
+Fetching 16 files:   0%|          | 0/16 [00:00<?, ?it/s]Fetching 16 files: 100%|██████████| 16/16 [00:00<00:00, 1851.48it/s]
+Downloaded Qwen/Qwen3-VL-8B-Instruct -> /scratch/gpfs/MM4/apjanco/.cache/huggingface/hub/models--Qwen--Qwen3-VL-8B-Instruct/snapshots/0c351dd01ed87e9c1b53cbc748cba10e6187ff3b
+Data comes from the local folder data/nl-staten-generaal/split, nothing to download.
+Hugging Face cache: /scratch/gpfs/MM4/apjanco/.cache/huggingface/
+Fetching 4 files:   0%|          | 0/4 [00:00<?, ?it/s]Fetching 4 files:  25%|██▌       | 1/4 [00:03<00:09,  3.33s/it]Fetching 4 files:  50%|█████     | 2/4 [00:03<00:03,  1.72s/it]Fetching 4 files:  75%|███████▌  | 3/4 [00:04<00:01,  1.30s/it]Fetching 4 files: 100%|██████████| 4/4 [00:05<00:00,  1.06it/s]Fetching 4 files: 100%|██████████| 4/4 [00:05<00:00,  1.28s/it]
+Generating train split: 0 examples [00:00, ? examples/s]Generating train split: 97 examples [00:00, 947.22 examples/s]Generating train split: 291 examples [00:00, 1174.65 examples/s]Generating train split: 485 examples [00:00, 979.58 examples/s] Generating train split: 1059 examples [00:00, 1711.26 examples/s]Generating train split: 1350 examples [00:00, 1827.18 examples/s]Generating train split: 1738 examples [00:01, 1958.30 examples/s]Generating train split: 2021 examples [00:01, 1762.91 examples/s]Generating train split: 2312 examples [00:01, 1900.18 examples/s]Generating train split: 2603 examples [00:01, 1818.96 examples/s]Generating train split: 2797 examples [00:01, 1803.01 examples/s]Generating train split: 2983 examples [00:01, 1451.13 examples/s]Generating train split: 3177 examples [00:01, 1442.01 examples/s]Generating train split: 3662 examples [00:02, 2105.79 examples/s]Generating train split: 3848 examples [00:02, 1796.15 examples/s]
+Downloaded stanford-oval/churro-dataset: DatasetDict({
+    train: Dataset({
+        features: ['image', 'cleaned_transcription', 'dataset_id', 'document_type', 'example_id', 'languages', 'main_language', 'main_script', 'original_transcription', 'scripts'],
+        num_rows: 3848
+    })
+})

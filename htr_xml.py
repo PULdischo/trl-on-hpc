@@ -322,8 +322,13 @@ def page_to_rows(page: Page, data_cfg: dict) -> list[dict]:
     except ValueError:
         ref = str(page.xml_path)
     regions = [r for r in page.regions if _keep_region(r, include, exclude)]
+    # char_map: {from: to}, to bring one source's transcription conventions in line with
+    # another's (e.g. OICEN writes ꞇ ı ſ where Bifrost writes t i s)
+    char_map = data_cfg.get("char_map") or {}
 
     def row(text, bbox=None, polygon=None):
+        for a, b in char_map.items():
+            text = text.replace(a, b)
         crop = None
         if bbox is not None:
             x0, y0, x1, y1 = bbox

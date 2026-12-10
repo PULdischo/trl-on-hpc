@@ -24,7 +24,7 @@ import torch
 import typer
 from tqdm import tqdm
 
-from common import go_offline, load_config, load_model_and_processor
+from common import go_offline, load_config, load_model_and_processor, render_chat
 from data import IMAGE_EXTENSIONS, Formatter, load_splits
 
 
@@ -101,14 +101,17 @@ def looks_like_loop(text: str, tail: int = 500, ratio: float = 0.3) -> bool:
 def generate(model, processor, formatter: Formatter, rows: list[dict], max_new_tokens: int,
              gen_kwargs: dict | None = None) -> list[str]:
     prompts = [formatter.prompt_messages(r) for r in rows]
-    texts = [processor.apply_chat_template(p, tokenize=False, add_generation_prompt=True) for p in prompts]
+    texts = [render_chat(processor, p, add_generation_prompt=True) for p in prompts]
     images = [[formatter.image(r)] for r in rows]
     inputs = processor(text=texts, images=images, return_tensors="pt", padding=True).to(model.device)
     out = model.generate(**inputs, max_new_tokens=max_new_tokens, do_sample=False, **(gen_kwargs or {}))
     out = out[:, inputs["input_ids"].shape[1]:]
     pad = processor.tokenizer.pad_token_id
     n_tokens = [int((o != pad).sum()) for o in out]
-    return [t.strip() for t in processor.batch_decode(out, skip_special_tokens=True)], n_tokens
+    texts = processor.batch_decode(out, skip_special_tokens=True)
+    # Models that "think" (Qwen3.5+) may still open with a reasoning block: keep only the answer.
+    texts = [re.sub(r"^\s*<think>.*?</think>", "", t, count=1, flags=re.S) for t in texts]
+    return [t.strip() for t in texts], n_tokens
 
 
 def main(

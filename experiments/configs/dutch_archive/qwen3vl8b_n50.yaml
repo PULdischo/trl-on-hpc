@@ -1,0 +1,41 @@
+model:
+  name: Qwen/Qwen3-VL-8B-Instruct
+  quantization: none
+  chat_template_kwargs:
+    enable_thinking: false
+data:
+  source: xml
+  path: data/nl-staten-generaal/split
+  unit: page
+  exclude_types:
+  - GraphicZone
+  - SealZone
+  - DigitizationArtefactZone
+  - StampZone
+  - MusicZone
+  - DamageZone
+  max_image_size: 1536
+  max_train_samples: 50
+  subset_seed: 1
+  prompt: Transcribe all the text on this page, line by line. Keep the original spelling
+    and abbreviations.
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: preset:language+vision_mlp
+training:
+  output_dir: experiments/runs/dutch_archive/qwen3vl8b_n50
+  num_train_epochs: 3
+  learning_rate: 0.0001
+  lr_scheduler_type: cosine
+  warmup_steps: 0.05
+  logging_steps: 5
+  save_strategy: 'no'
+  dataloader_num_workers: 4
+  per_device_train_batch_size: 1
+  gradient_accumulation_steps: 8
+predict:
+  max_new_tokens: 4096
+  retry_loops:
+    no_repeat_ngram_size: 12

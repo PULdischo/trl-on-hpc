@@ -1,0 +1,47 @@
+model:
+  name: Qwen/Qwen3-VL-8B-Instruct
+  quantization: none
+  chat_template_kwargs:
+    enable_thinking: false
+data:
+  source: hub
+  name: stanford-oval/churro-dataset
+  data_files:
+    train:
+    - data/train-00050-of-00101.parquet
+    - data/train-00051-of-00101.parquet
+    - data/train-00052-of-00101.parquet
+    - data/train-00053-of-00101.parquet
+    test:
+    - data/dev-00000-of-00003.parquet
+    - data/test-00000-of-00003.parquet
+  train_split: train
+  response_column: cleaned_transcription
+  filters:
+  - main_language: Dutch
+    document_type: handwriting
+  churro_output: text
+  max_image_size: 1536
+  test_split: test
+  prompt: Transcribe all the text on this page, line by line. Keep the original spelling
+    and abbreviations.
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: preset:language+vision_mlp
+training:
+  output_dir: experiments/runs/dutch_archive/qwen3vl8b_mix_n500
+  num_train_epochs: 3
+  learning_rate: 0.0001
+  lr_scheduler_type: cosine
+  warmup_steps: 0.05
+  logging_steps: 5
+  save_strategy: 'no'
+  dataloader_num_workers: 4
+  per_device_train_batch_size: 1
+  gradient_accumulation_steps: 8
+predict:
+  max_new_tokens: 4096
+  retry_loops:
+    no_repeat_ngram_size: 12

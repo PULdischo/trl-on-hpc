@@ -1,0 +1,10 @@
+== Qwen/Qwen3-VL-8B-Instruct 09:24:47
+Hugging Face cache: /scratch/gpfs/MM4/apjanco/.cache/huggingface/
+Downloaded Qwen/Qwen3-VL-8B-Instruct -> /scratch/gpfs/MM4/apjanco/.cache/huggingface/hub/models--Qwen--Qwen3-VL-8B-Instruct/snapshots/0c351dd01ed87e9c1b53cbc748cba10e6187ff3b
+== Qwen/Qwen3.8-27B 09:24:48
+Hugging Face cache: /scratch/gpfs/MM4/apjanco/.cache/huggingface/
+Downloaded Qwen/Qwen3.8-27B -> /scratch/gpfs/MM4/apjanco/.cache/huggingface/hub/models--Qwen--Qwen3.8-27B/snapshots/37561816e66b5b9153b1b64c10968c18c1e6f4a0
+== Qwen/Qwen4-35B-A3B 09:25:33
+╰──────────────────────────────────────────────────────────────────────────────╯
+RuntimeError: Task error: File reconstruction error: CAS Client Error: Format 
+error: I/O error: error decoding response body
