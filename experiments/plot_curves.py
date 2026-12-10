@@ -1,4 +1,4 @@
-"""Draw the learning curves for the README: docs/learning_curves.png (+ _dark.png).
+"""Draw the learning curves for the docs: docs/img/learning_curves.png (+ _dark.png).
 
     pip install matplotlib                 # only needed for this script
     python experiments/plot_curves.py      # after: python experiments/learning_curves.py collect
@@ -20,7 +20,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
 EXP = Path(__file__).resolve().parent
-OUT = EXP.parent / "docs"
+OUT = EXP.parent / "docs" / "img"
 
 # Reference palette (dataviz skill, references/palette.md): first three categorical slots,
 # which validate for all pairs in both modes.

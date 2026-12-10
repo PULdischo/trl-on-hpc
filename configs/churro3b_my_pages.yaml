@@ -1,5 +1,5 @@
 # Score CHURRO-3B (stanford-oval/churro-3B, a Qwen2.5-VL-3B already fine-tuned on CHURRO-DS)
-# on your own pages, without training. Walkthrough: README, section 4, "Route C".
+# on your own pages, without training. Walkthrough: docs/walkthrough.md, "Route C".
 # The data settings match configs/escriptorium_plus_churro.yaml, so the test pages are the same.
 #
 #   python fetch.py config configs/churro3b_my_pages.yaml

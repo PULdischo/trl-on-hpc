@@ -262,7 +262,7 @@ LINES_PER_PAGE = 30  # rough, to compare HTR-United line counts with CHURRO page
 
 
 def _tier(pages: float) -> str:
-    # From the learning curves (README, "Usage: how much data and time"): on print, ~250 pages
+    # From the learning curves (docs/guidance/how-much-data.md): on print, ~250 pages
     # gave most of the gain; handwriting was still improving at 1,000 pages; 50 pages helped a little.
     return "plenty" if pages >= 1000 else "good" if pages >= 250 else "some" if pages >= 50 else "little"
 

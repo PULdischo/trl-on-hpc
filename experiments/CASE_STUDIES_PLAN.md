@@ -22,7 +22,7 @@ Our measured curves show the two behave very differently:
 A case study that covers only one would mislead half its readers.
 
 Every number below labelled "measured" comes from the learning-curve runs
-(`experiments/results.csv`, README "Usage" section). Numbers labelled
+(`experiments/results.csv`, docs/guidance/how-much-data.md). Numbers labelled
 "expected" are hypotheses to test.
 
 ---
@@ -456,6 +456,7 @@ special = error rate on MUFI characters):**
 | **8B + 423 lines, 6 epochs** | **0.156** | **0.097** | **0.213** | **0.21** | **0.26** |
 | 8B + 423 lines, 8 epochs | 0.152 | 0.094 | 0.208 | 0.20 | |
 | 8B + 423 lines, 10 epochs | 0.144 | 0.086 | 0.200 | 0.19 | |
+| 8B + 423 lines + OICEN AM 519 (2,363 lines, char_map), 3 epochs | 0.120 | 0.087 | 0.152 (AM132 0.211, AM519 0.081) | 0.18 | 75 min train; AM519 no longer unseen |
 | 8B + 1,000 CREMMA lines only | 0.402 | 0.40 | 0.40 | 1.00 | 0.97 |
 | 8B + 1,000 CREMMA + 423 Bifrost lines, 3 epochs | 0.166 | 0.110 | 0.221 | 0.28 | 0.27 |
 | Claude / Gemini / GPT, no examples | 0.30 / 0.34 / 0.35 | | | 0.85–0.99 | 0.94–1.00 |
@@ -743,7 +744,7 @@ become the full-vision-tower regex.
 5. Case B. Its learning-rate question for CHURRO-3B can run in parallel,
    since it needs only the archive download.
 
-**Write-up:** each case study becomes a README subsection with:
+**Write-up:** each case study becomes a page under docs/case-studies/ with:
 - its learning-curve figure
 - its error-type table
 - one paragraph of advice ("if your material looks like X, start from Y with

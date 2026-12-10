@@ -1,0 +1,114 @@
+# Docs site, built with Zensical (reads this Material for MkDocs config).
+# Theme settings follow the FastAPI docs: https://github.com/fastapi/fastapi/blob/master/docs/en/mkdocs.yml
+site_name: TRL on HPC
+site_description: Fine-tune open vision-language models for historical text recognition on Princeton's research clusters
+site_url: https://puldischo.github.io/trl-on-hpc/
+repo_name: PULdischo/trl-on-hpc
+repo_url: https://github.com/PULdischo/trl-on-hpc
+edit_uri: edit/main/docs/
+
+theme:
+  name: material
+  variant: modern
+  palette:
+  - media: (prefers-color-scheme)
+    toggle:
+      icon: material/lightbulb-auto
+      name: Switch to light mode
+  - media: '(prefers-color-scheme: light)'
+    scheme: default
+    primary: teal
+    accent: amber
+    toggle:
+      icon: material/lightbulb
+      name: Switch to dark mode
+  - media: '(prefers-color-scheme: dark)'
+    scheme: slate
+    primary: teal
+    accent: amber
+    toggle:
+      icon: material/lightbulb-outline
+      name: Switch to system preference
+  features:
+  - content.action.edit
+  - content.code.annotate
+  - content.code.copy
+  - content.footnote.tooltips
+  - content.tabs.link
+  - content.tooltips
+  - navigation.footer
+  - navigation.indexes
+  - navigation.instant
+  - navigation.instant.prefetch
+  - navigation.instant.progress
+  - navigation.path
+  - navigation.tabs
+  - navigation.tabs.sticky
+  - navigation.top
+  - navigation.tracking
+  - search.highlight
+  - search.share
+  - search.suggest
+  - toc.follow
+  icon:
+    repo: octicons/mark-github-24
+  logo: img/logo.jpg
+  favicon: img/logo.jpg
+  language: en
+
+extra_css:
+- css/custom.css
+
+extra:
+  social:
+  - icon: octicons/mark-github-24
+    link: https://github.com/PULdischo/trl-on-hpc
+
+nav:
+- Home:
+  - index.md
+  - why-trl.md
+- Guide:
+  - getting-started.md
+  - walkthrough.md
+  - data.md
+  - using-models.md
+- Guidance:
+  - guidance/how-much-data.md
+  - guidance/choosing-a-model.md
+  - guidance/languages.md
+- Case studies:
+  - case-studies/index.md
+  - case-studies/old-norse.md
+- Reference:
+  - reference/config.md
+  - reference/troubleshooting.md
+  - reference/files.md
+  - reference/editing-docs.md
+
+markdown_extensions:
+  abbr: null
+  attr_list: null
+  footnotes: null
+  md_in_html: null
+  tables: null
+  toc:
+    permalink: true
+  pymdownx.betterem: null
+  pymdownx.caret: null
+  pymdownx.highlight:
+    line_spans: __span
+    linenums_style: pymdownx-inline
+  pymdownx.inlinehilite: null
+  pymdownx.keys: null
+  pymdownx.mark: null
+  pymdownx.superfences:
+    custom_fences:
+    - name: mermaid
+      class: mermaid
+      format: !!python/name:pymdownx.superfences.fence_code_format ''
+  pymdownx.tilde: null
+  pymdownx.blocks.admonition: null
+  pymdownx.blocks.details: null
+  pymdownx.blocks.tab:
+    alternate_style: true

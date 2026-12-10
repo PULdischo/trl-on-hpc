@@ -1,0 +1,24 @@
+# Files in the repository
+
+| File | Purpose |
+|---|---|
+| `setup.sh` | one-time environment setup |
+| `environment.yml` | conda environment (`trl`) |
+| `fetch.py` | login node: download models/datasets (Hub, HTR-United, Zenodo), upload results |
+| `find_data.py` | search CHURRO-DS and HTR-United by language, period, script and type; write a config |
+| `churro.py` | CHURRO-DS helpers: XML to plain text, and the metadata index |
+| `manifest.py` | records which data (as references) each model was trained and tested on |
+| `.claude/skills/find-training-data/` | Claude Code skill that runs `find_data.py` for you |
+| `train.py` / `train.slurm` | fine-tune with LoRA/QLoRA |
+| `job_env.sh` | shared Slurm job setup: environment, offline mode, GPU checks |
+| `predict.py` / `predict.slurm` | score on the test split, or run on new images |
+| `analysis.py` | break transcription errors down by kind of character (plain letters, special letters, abbreviation marks) |
+| `handrit.py` | list, download and size-check page images from handrit.is for existing PAGE/ALTO ground truth |
+| `api_predict.py` | score frontier models (Princeton AI Sandbox) on a config's test split, the same way as `predict.py` |
+| `verify.py` / `verify.slurm` | optional: check transcriptions or training pages against the page image (ocr-decision-0.8b) |
+| `merge.py` | merge a LoRA adapter into the base model |
+| `data.py` | load Hub, folder or XML data, build chat messages. `python data.py <config>` previews what a config reads |
+| `htr_xml.py` | read ALTO and PAGE XML; crop lines and regions |
+| `common.py` | model loading and the training collator |
+| `experiments/` | the experiments behind [Usage](../guidance/how-much-data.md): learning curves (`learning_curves.py`), model comparison (`model_size.py`), case-study plan (`CASE_STUDIES_PLAN.md`) and the Old Norse case study (`icelandic.py`), configs, results, charts |
+| `configs/` | example configs: smoke test; the walkthrough's `escriptorium_lines`, `escriptorium_plus_churro` and `churro3b_my_pages`; a CHURRO subset; an HTR-United dataset; a folder of images; the TRL cookbook (ChartQA) |

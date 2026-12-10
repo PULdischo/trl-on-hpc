@@ -56,7 +56,7 @@ training:
   greater_is_better: false
   tf32: true
   dataloader_num_workers: 4
-  report_to: none              # compute nodes are offline; see README for wandb offline mode
+  report_to: none              # compute nodes are offline; see docs/reference/troubleshooting.md for wandb offline mode
 
 predict:
   max_new_tokens: 64

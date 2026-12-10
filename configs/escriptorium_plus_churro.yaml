@@ -1,5 +1,5 @@
 # Your eScriptorium pages + related pages from CHURRO-DS, tested on YOUR pages only.
-# Walkthrough: README, section 4, "Route C".
+# Walkthrough: docs/walkthrough.md, "Route C".
 #
 # The CHURRO part was written by:
 #   python find_data.py --language Spanish --from 1500 --to 1700 --type handwriting --write-config ...
@@ -14,7 +14,7 @@
 # Compare with CHURRO-3B on the same test pages: configs/churro3b_my_pages.yaml
 
 model:
-  name: Qwen/Qwen3-VL-8B-Instruct  # README: Which model?
+  name: Qwen/Qwen3-VL-8B-Instruct  # docs/guidance/choosing-a-model.md
   quantization: none
 
 data:

@@ -2,7 +2,7 @@
 # Download (login node):  python fetch.py config configs/spanish_handwriting_1500_1700.yaml
 # Then:                   sbatch train.slurm configs/spanish_handwriting_1500_1700.yaml
 model:
-  name: Qwen/Qwen3-VL-8B-Instruct  # README: Which model?
+  name: Qwen/Qwen3-VL-8B-Instruct  # docs/guidance/choosing-a-model.md
   quantization: none
 data:
   sources:

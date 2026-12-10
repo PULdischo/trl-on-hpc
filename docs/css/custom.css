@@ -1,0 +1,6 @@
+/* Fonts as in the FastAPI docs (https://github.com/fastapi/fastapi, MIT): Fira Code for code */
+@import url(https://cdn.jsdelivr.net/npm/firacode@6.2.0/distr/fira_code.css);
+
+:root {
+  --md-code-font: "Fira Code", monospace;
+}

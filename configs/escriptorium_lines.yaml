@@ -1,5 +1,5 @@
 # Fine-tune on an eScriptorium (or Transkribus) export, one LINE at a time.
-# Walkthrough: README, section 4, "Route A".
+# Walkthrough: docs/walkthrough.md, "Route A".
 #
 #   unzip export.zip -d data/my_export          # ALTO or PAGE XML + images
 #   python data.py configs/escriptorium_lines.yaml        # check what is read (login node)
@@ -8,11 +8,11 @@
 #   sbatch train.slurm configs/escriptorium_lines.yaml
 #   sbatch predict.slurm configs/escriptorium_lines.yaml --adapter outputs/escriptorium_lines/final
 #
-# Settings are the ones measured in the README's "Usage" section (LoRA r=16, 3 epochs). Qwen3-VL-8B
+# Settings are the ones measured in docs/guidance/how-much-data.md (LoRA r=16, 3 epochs). Qwen3-VL-8B
 # trained 1,000 lines in ~9 minutes on an A100 (about 0.18 s per line per epoch), so 3,000 lines take ~30 minutes.
 
 model:
-  name: Qwen/Qwen3-VL-8B-Instruct  # README: Which model?
+  name: Qwen/Qwen3-VL-8B-Instruct  # docs/guidance/choosing-a-model.md
   quantization: none
 
 data:
