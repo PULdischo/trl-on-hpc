@@ -161,9 +161,13 @@ def zenodo(
                     bar.update(len(chunk))
         if target.suffix.lower() == ".zip":
             with zipfile.ZipFile(target) as z:
-                z.extractall(dest)  # zipfile drops absolute paths and '..' from member names
+                # Records often ship page.zip and alto.zip with the same file names: unpacked into one
+                # folder, the second would overwrite the first. Unpack a clashing zip into its own folder.
+                clash = any((dest / n).is_file() for n in z.namelist() if not n.endswith("/"))
+                into = dest / target.stem if clash else dest
+                z.extractall(into)  # zipfile drops absolute paths and '..' from member names
             target.unlink()
-            print(f"Unzipped {target.name}")
+            print(f"Unzipped {target.name}" + (f" into {into.name}/ (its file names clash with another zip's)" if clash else ""))
     source = {"doi": meta.get("doi"), "url": meta.get("links", {}).get("html") or f"https://zenodo.org/records/{m.group(1)}",
               "title": meta["metadata"]["title"], "license": meta["metadata"].get("license", {}).get("id")}
     (dest / ".source.json").write_text(json.dumps(source, indent=2) + "\n")  # read by manifest.py

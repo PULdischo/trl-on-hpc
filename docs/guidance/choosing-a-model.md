@@ -48,19 +48,23 @@ lines the API models were given. k=3 rows for pages: 30 pages.
     "recitation" of copyrighted text. Check refusals if you send printed books
     to an API.
 
-**Recommendations:**
+**Recommendations** (summed up with the case studies in the [decision guide](decide.md)):
 
 1. **Default to Qwen3-VL-8B** for fine-tuning. The example configs use it,
    with `target_modules: preset:language+vision_mlp`.
 2. **Try a specialist first.** If CHURRO-DS covers your material, start with
    CHURRO-3B ([Route C](../walkthrough.md#route-c-both-measured-on-your-own-pages) of the walkthrough).
+   On Dutch archival handwriting, CHURRO-3B fine-tuned on 500 pages was the best model we
+   trained ([case study](../case-studies/dutch-archives.md)).
 3. **Run a frontier model on 20–50 of your test pages before you transcribe
    hundreds**, with `api_predict.py` (see below).
    - If it is already good enough and your material may be sent to an API,
      that may be all you need.
    - Fine-tuning pays off when:
      - your conventions are specific: diplomatic transcription, abbreviations,
-       special characters;
+       special characters (on [Old Norse](../case-studies/old-norse.md), 8 pages beat
+       every frontier model; on ordinary [Dutch archival](../case-studies/dutch-archives.md)
+       handwriting, GPT-6.2 beat 500 pages of fine-tuning);
      - you have many pages to transcribe (cost and time per page);
      - your material cannot leave the cluster;
      - you need a model that will not change under you. API models are

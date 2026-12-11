@@ -1,0 +1,20 @@
+Read 904 pages. Examples (pages): train=800 from 844 pages, test=56 from 60 pages
+10/112 items (dutch_archive, k=0)
+20/112 items (dutch_archive, k=0)
+30/112 items (dutch_archive, k=0)
+40/112 items (dutch_archive, k=0)
+50/112 items (dutch_archive, k=0)
+60/112 items (dutch_archive, k=3)
+70/112 items (dutch_archive, k=3)
+80/112 items (dutch_archive, k=3)
+90/112 items (dutch_archive, k=3)
+100/112 items (dutch_archive, k=3)
+110/112 items (dutch_archive, k=3)
+112/112 items (dutch_archive, k=3)
+
+dutch_archive   claude-opus-5-5          k=0  n=  56  CER 0.1635 (median 0.1041)  in/out/reason tok 134431/62171/537  errors 0  empty 0  capped 2
+dutch_archive   claude-opus-5-5          k=3  n=  56  CER 0.1523 (median 0.0991)  in/out/reason tok 800327/62741/0  errors 0  empty 0  capped 2
+dutch_archive   gemini-3.1-pro-preview   k=0  n=  56  CER 0.3376 (median 0.1172)  in/out/reason tok 62965/55626/0  errors 0  empty 0  capped 4
+dutch_archive   gemini-3.1-pro-preview   k=3  n=  56  CER 0.3370 (median 0.0864)  in/out/reason tok 420581/57884/1760  errors 0  empty 0  capped 4
+dutch_archive   gpt-6.2-sol              k=0  n=  56  CER 0.1282 (median 0.0839)  in/out/reason tok 122471/41997/0  errors 0  empty 0  capped 0
+dutch_archive   gpt-6.2-sol              k=3  n=  56  CER 0.1160 (median 0.0835)  in/out/reason tok 653015/42020/0  errors 0  empty 0  capped 0

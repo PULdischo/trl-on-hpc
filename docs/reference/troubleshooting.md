@@ -17,6 +17,12 @@
   checkpoint: `sbatch train.slurm configs/x.yaml --resume`.
 - **Gated models (Gemma, Llama)** – accept the license on the model's Hugging Face
   page, run `hf auth login` on the login node, then `fetch.py model`.
+- **Line crops are blank, or the model writes the same line for every input** – the XML
+  probably states a different image size from the real one. If the coordinates are in the
+  real image's pixels but the header says otherwise, every line is cut from the wrong place
+  (one public Kurrent set declares twice the real size). Look at the crops `python data.py
+  <config>` saves in `checks/preview/`, and run `python handrit.py check <folder>` (it works
+  on any folder of PAGE XML): it lists every page whose image size differs from the XML's.
 - **`Skipped N XML file(s)`** – the warning lists why. Usually the image isn't
   there: re-export from eScriptorium with *Include images* ticked, or set
   `data.image_path`. METS files and duplicate versions of the same page are

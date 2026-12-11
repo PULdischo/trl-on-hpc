@@ -36,7 +36,7 @@ You set up a run with one YAML file in `configs/`, so you don't have to edit Pyt
 - **New here?** [Get started](getting-started.md): connect to the cluster, set up once,
   and run a 10-minute smoke test. Then follow the [walkthrough](walkthrough.md), which
   trains a transcription model from an eScriptorium export, from CHURRO-DS, or from both.
-- **Deciding whether to fine-tune at all?** See [how much data and time](guidance/how-much-data.md)
+- **Deciding whether to fine-tune at all?** Start with the [decision guide](guidance/decide.md): fine-tune, use a specialist, or call an API. Then see [how much data and time](guidance/how-much-data.md)
   it takes, and [which model](guidance/choosing-a-model.md) to start from, including
   frontier APIs.
 - **Worked examples:** [case studies](case-studies/index.md) on real collections.

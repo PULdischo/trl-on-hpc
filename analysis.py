@@ -20,6 +20,7 @@ a combining macron dropped. A high value means the model "modernises" a diplomat
 from __future__ import annotations
 
 import json
+import re
 import sys
 import unicodedata
 from collections import Counter
@@ -95,6 +96,20 @@ def char_class_report(records: list[dict]) -> dict:
     out |= {f"n_{c}": total[c] for c in sorted(total)}
     out["normalised"] = normalised / changed_special if changed_special else float("nan")
     return out
+
+
+def bag_of_words_errors(pred: str, ref: str) -> tuple[int, int]:
+    """(word errors, reference words), ignoring word order and line breaks.
+
+    Page CER charges a model for reading regions in a different order from the ground truth
+    (a stamp or marginal note first, a header last) even when every word is read right.
+    Here each word missing from the prediction and each extra word counts as one error,
+    as in the bag-of-words measures of OCR evaluation tools. Divide the summed errors by
+    the summed reference words for a rate (it can exceed 1, like WER).
+    """
+    tokens = lambda t: Counter(re.findall(r"\w+", t))  # noqa: E731
+    p, r = tokens(pred), tokens(ref)
+    return sum(((r - p) + (p - r)).values()), sum(r.values())
 
 
 def test_sources(config: Path | str) -> list[str]:

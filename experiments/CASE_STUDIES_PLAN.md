@@ -787,3 +787,58 @@ Frontier models on the same 56 pages (api_predict.py, 4,096 tokens, k=3 from tra
 GPT-6.2 0.128/0.116 CER, median 0.084/0.084; Claude Opus 5.5 0.163/0.152, median
 0.104/0.099; Gemini 3.1 Pro 0.338/0.337, median 0.117/0.086 (4 dash/dot loops).
 2.2M input + 0.3M output tokens. Frontier > CHURRO-3B n500 (median 0.126) on this material.
+
+---
+
+## Experiment V: should the default LoRA targets include the whole vision tower?
+
+### Question
+The default is `preset:language+vision_mlp` (306 layers: the language model and the MLP
+layers of the vision tower). Case C found `preset:language+vision` (360 layers, adding the
+vision tower's attention) best in every cell, but it was compared with the default only once
+(Old Norse: 0.116 vs 0.120, which is within run-to-run noise). Should the default change, for
+everything or only for some material?
+
+### What we already know (Case C, 2026-12-11)
+- Cost of full vision attention: +7.7M trainable parameters (51.3M vs 43.6M), +20-25%
+  training time, +1 GB peak memory. Negligible on an 80 GB A100; on a 40 GB card still fine.
+- Projector (`merger`): no gain. Not tested further.
+- Run-to-run noise on lines: < 0.01 CER between subsets (learning curves). Differences of
+  0.004 need repeated seeds to mean anything.
+
+### Design: the two settings, head to head, on material we already have test sets for
+Arms: **D** = `language+vision_mlp` (current default), **F** = `language+vision`.
+Everything else fixed (r=16, alpha 32, lr 1e-4, 3 epochs; 8B unless stated).
+
+| Phase | Material (existing test set) | Train size | Seeds | New runs | A100-h |
+|---|---|---|---|---|---|
+| V1 | Lines: CREMMA, Old Norse, Kurrent, Syriac (Case C cells) | 2,500 (Old Norse 2,786) | 3 per arm | D s1-s3 (Old Norse s2-s3), F s2-s3 | ~15 |
+| V2 | Pages: Spanish handwriting (CHURRO, 60 pages), English print (60), Dutch States General (56), Icelandic Fraktur (42) | as in the earlier runs: 100 / 50 / 500 / 179 pages | 1 (D exists) | F x4 | ~5 |
+| V3 | Data size: CREMMA lines | 250 and 10,000 | 2 per arm | 8 | ~4 |
+| V4 | Another model: Qwen2.5-VL-3B on CREMMA lines | 2,500 | 2 per arm | 4 | ~1 |
+| | **Total** | | | **~38 runs** | **~25** |
+
+Seeds change both the training subset (`subset_seed`) and the training seed, so the spread
+covers both sources of noise. Predictions for line cells take minutes; page predictions are
+the expensive part of V2 (up to 80 min for the 8B).
+
+### Measures
+- CER and median CER on each cell's test set; character-class errors (`analysis.py`),
+  especially special letters and abbreviation marks, which Case C suggests are visual.
+- Mean and spread over seeds; the paired difference F - D per cell and seed.
+- Transfer: the Syriac second-manuscript test (ÖNB) for both arms.
+- Cost: trainable parameters, minutes, peak memory (from the training logs).
+
+### Decision rule (fixed before running)
+- **Change the default to `language+vision`** if F beats D by more than the seed spread in
+  at least 3 of the 4 line cells, and is not worse by more than noise on any page cell.
+- **Recommend it only for unfamiliar scripts** if the gain is clear on Kurrent and Syriac
+  but not on CREMMA, Old Norse or the page cells.
+- **Keep the default** otherwise, and say in the docs that full vision LoRA is an option
+  costing about 20% more time.
+- Report the result either way in docs/case-studies/vision-or-language.md and update
+  docs/reference/config.md.
+
+### Order
+V1 first (cheapest per answer, and it decides most of the question), then V2. V3 and V4
+only if V1 shows a real difference, to find out where it holds.

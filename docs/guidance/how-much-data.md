@@ -36,7 +36,9 @@ What this means in practice:
    CHURRO-DS, `stanford-oval/churro-3B` starts at a median CER of 17% on Spanish
    handwriting. That is better than Qwen2.5-VL-3B fine-tuned on 1,000 pages. Fine-tuning
    CHURRO-3B on 100 more pages of the same kind of material did not improve it. Use
-   your own pages to adapt it to a hand or collection that CHURRO doesn't cover.
+   your own pages to adapt it to a hand or collection that CHURRO doesn't cover: on
+   [Dutch archival pages](../case-studies/dutch-archives.md), 500 pages cut its median
+   error from 0.21 to 0.13 (100 pages helped little; use learning rate `5e-4` there).
 3. **Print needs little data.** A general model already reads clean print well. About
    250 pages takes most of what fine-tuning can add (spelling conventions, long s, layout).
 4. **More data keeps helping for handwriting and lines.** Nothing levelled off by

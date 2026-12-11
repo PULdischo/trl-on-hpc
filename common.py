@@ -43,6 +43,8 @@ LORA_PRESETS = {
                 r"|linear_attn\.(in_proj_qkv|in_proj_z|out_proj)|mlp\.(shared_expert\.)?(gate|up|down)_proj)",
     "vision_mlp": r".*visual\.blocks\.\d+\.mlp\.(gate_proj|up_proj|down_proj|linear_fc1|linear_fc2)",
     "vision": r".*visual\.blocks\.\d+\.(attn\.(qkv|proj)|mlp\.(gate_proj|up_proj|down_proj|linear_fc1|linear_fc2))",
+    # the vision-language projector: Qwen3-VL merger + deepstack mergers, Qwen2.5-VL merger.mlp.0/2
+    "merger": r".*visual\.(merger|deepstack_merger_list\.\d+)\.(linear_fc1|linear_fc2|mlp\.(0|2))",
 }
 
 

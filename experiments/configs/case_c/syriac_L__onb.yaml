@@ -1,0 +1,37 @@
+model:
+  name: Qwen/Qwen3-VL-8B-Instruct
+  quantization: none
+  chat_template_kwargs:
+    enable_thinking: false
+data:
+  source: xml
+  path: data/syriac_onb1
+  unit: line
+  min_chars: 2
+  exclude_types:
+  - GraphicZone
+  - SealZone
+  - DigitizationArtefactZone
+  - StampZone
+  - MusicZone
+  - DamageZone
+  eval_fraction: 0.0
+  test_fraction: 1.0
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: preset:language
+training:
+  output_dir: experiments/runs/case_c/syriac_L
+  num_train_epochs: 3
+  learning_rate: 0.0001
+  lr_scheduler_type: cosine
+  warmup_steps: 0.05
+  logging_steps: 5
+  save_strategy: 'no'
+  dataloader_num_workers: 4
+  per_device_train_batch_size: 8
+  gradient_accumulation_steps: 2
+predict:
+  max_new_tokens: 128

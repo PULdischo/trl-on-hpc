@@ -56,10 +56,12 @@ RUNS = {
     "churro3b_n100_lr5e-4": (CHURRO3B, 100, {"stage": 1, "lr": 5e-4}),  # Spanish: CHURRO-3B barely moved at 1e-4
     "qwen3vl8b_mix_n100": (QWEN8B, 100, {"stage": 1, "churro": 1000}),  # archive + CHURRO Dutch (route B)
     # stage 2, after looking at stage 1
-    "churro3b_n50": (CHURRO3B, 50, {"stage": 2}),
     "churro3b_n500_lr5e-4": (CHURRO3B, 500, {"stage": 2, "lr": 5e-4}),
-    "qwen3vl8b_mix_n50": (QWEN8B, 50, {"stage": 2, "churro": 1000}),
+    "churro3b_n844_lr5e-4": (CHURRO3B, 844, {"stage": 2, "lr": 5e-4}),  # every training page: can it catch GPT-6.2?
     "qwen3vl8b_mix_n500": (QWEN8B, 500, {"stage": 2, "churro": 1000}),
+    # not run: stage 1 showed 50-100 archive pages are the weakest point for both models
+    "churro3b_n50": (CHURRO3B, 50, {"stage": 3}),
+    "qwen3vl8b_mix_n50": (QWEN8B, 50, {"stage": 3, "churro": 1000}),
 }
 # B4: the same models on other material. Stage 2.
 OTHER_TESTS = ["kolonien", "churro_nl"]
@@ -226,20 +228,26 @@ def _records(f: Path) -> list[dict]:
 
 @app.command()
 def collect():
-    from analysis import char_class_report
+    from analysis import bag_of_words_errors, char_class_report
+    from churro import to_text
 
     rows = []
-    api = sorted((EXP / "predictions" / "api" / NAME).glob("*.jsonl"))  # api_predict.py on the same test pages
-    for f in sorted((EXP / "predictions" / NAME).glob("*.jsonl")) + api:
+    api = {f: "" for f in sorted((EXP / "predictions" / "api" / NAME).glob("*.jsonl"))}  # api_predict.py, same pages
+    api |= {f: "kolonien" for f in sorted((EXP / "predictions" / "api" / "dutch_kolonien").glob("*.jsonl"))}
+    for f in sorted((EXP / "predictions" / NAME).glob("*.jsonl")) + list(api):
         recs = _records(f)
+        if not recs:  # still being written
+            continue
         run, _, test = f.stem.partition("__")
         if f in api:
-            run, test = f"api:{f.stem}", ""
+            run, test = f"api:{f.stem}", api[f]
         ref = sum(max(len(r["reference"]), 1) for r in recs)
         cers = sorted(r["cer"] for r in recs)
         rows.append({"run": run, "test": test or "staten-generaal", "pages": len(recs),
                      "cer": sum(r["cer"] * max(len(r["reference"]), 1) for r in recs) / ref,
-                     "median_cer": cers[len(cers) // 2], "pages_over_0.5": sum(c > 0.5 for c in cers)}
+                     "median_cer": cers[len(cers) // 2], "pages_over_0.5": sum(c > 0.5 for c in cers),
+                     "bow_error": (lambda e: sum(x for x, _ in e) / max(sum(n for _, n in e), 1))(
+                         [bag_of_words_errors(to_text(r["prediction"]), r["reference"]) for r in recs])}
                     | char_class_report(recs))  # fmt: skip
     out = EXP / "dutch_archive_results.csv"
     keys = list(dict.fromkeys(k for r in rows for k in r))
@@ -250,7 +258,7 @@ def collect():
     print(f"Wrote {out}")
     for r in rows:
         print(f"  {r['run']:24} {r['test']:16} pages {r['pages']:3}  CER {r['cer']:.3f}  median {r['median_cer']:.3f}  "
-              f">0.5: {r['pages_over_0.5']}")
+              f">0.5: {r['pages_over_0.5']}  bag-of-words err {r['bow_error']:.3f}")
 
 
 if __name__ == "__main__":

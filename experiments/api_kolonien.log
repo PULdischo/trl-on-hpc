@@ -1,0 +1,11 @@
+Read 60 pages. Examples (pages): test=55 from 60 pages
+10/55 items (dutch_kolonien, k=0)
+20/55 items (dutch_kolonien, k=0)
+30/55 items (dutch_kolonien, k=0)
+40/55 items (dutch_kolonien, k=0)
+50/55 items (dutch_kolonien, k=0)
+55/55 items (dutch_kolonien, k=0)
+
+dutch_kolonien  claude-opus-5-5          k=0  n=  55  CER 0.3431 (median 0.2970)  in/out/reason tok 132440/40581/0  errors 0  empty 0  capped 0
+dutch_kolonien  gemini-3.1-pro-preview   k=0  n=  55  CER 0.3118 (median 0.2690)  in/out/reason tok 61880/26894/0  errors 0  empty 0  capped 0
+dutch_kolonien  gpt-6.2-sol              k=0  n=  55  CER 0.3713 (median 0.3123)  in/out/reason tok 121102/23928/0  errors 0  empty 0  capped 0

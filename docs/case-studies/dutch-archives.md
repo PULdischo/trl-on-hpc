@@ -25,7 +25,10 @@ Dutch archival handwriting from the Nationaal Archief.
 | CHURRO-3B, untrained | 0.24 | 0.21 | 4 | 2 |
 | CHURRO-3B + 100 pages | 0.34 | 0.18 | 9 | 1 |
 | CHURRO-3B + 100 pages, learning rate 5e-4 | 0.24 | 0.18 | 5 | 0 |
-| **CHURRO-3B + 500 pages** | **0.17** | **0.13** | **3** | **0** |
+| CHURRO-3B + 500 pages | 0.17 | 0.13 | 3 | 0 |
+| CHURRO-3B + 500 pages, learning rate 5e-4 | 0.22 | 0.12 | 4 | 1 |
+| **CHURRO-3B + all 844 pages, learning rate 5e-4** | **0.17** | **0.12** | **3** | **0** |
+| Qwen3-VL-8B + 500 pages + 1,000 CHURRO Dutch pages | 0.35 | 0.15 | 7 | 4 |
 | Claude Opus 5.5, no examples / 3 example pages | 0.16 / 0.15 | 0.10 / 0.10 | 5 / 3 | 2 / 2 |
 | Gemini 3.1 Pro (preview), no examples / 3 example pages | 0.34 / 0.34 | 0.12 / 0.09 | 7 / 6 | 4 / 4 |
 | **GPT-6.2, no examples / 3 example pages** | **0.13 / 0.12** | **0.08 / 0.08** | **4 / 3** | **0 / 0** |
@@ -40,14 +43,14 @@ the example pages came from the training split.
 **What this shows:**
 
 - **Frontier models read these pages best, with no training.** GPT-6.2 made about a
-  third fewer errors on a typical page than the best model we trained (median 0.08 vs
-  0.13), and Claude was also ahead. Unlike the [Old Norse case](old-norse.md), there are
+  quarter fewer errors on a typical page than the best model we trained (median 0.08 vs
+  0.12, CHURRO-3B on all 844 training pages), and Claude was also ahead. Unlike the [Old Norse case](old-norse.md), there are
   no unusual conventions here for fine-tuning to teach: it is ordinary, if difficult,
   17th-century Dutch. Three example pages in the prompt helped only a little.
 - **Among models you can run yourself, start from the specialist.** Untrained, CHURRO-3B
   already made fewer errors than the general 8B model did after 500 pages. Fine-tuned on
   500 pages from this archive, its median error fell from 0.21 to 0.13, and no page
-  failed. That is the choice when the material cannot be sent to an API, or there is too
+  failed; all 844 pages at a higher learning rate brought it to 0.12. That is the choice when the material cannot be sent to an API, or there is too
   much of it to pay for per page.
 - **On whole archival pages, the general model's problem is failing, not reading.**
   Qwen3-VL-8B's median page is not far behind (0.18 after 500 pages), but 1 in 5 pages
@@ -65,21 +68,62 @@ the example pages came from the training split.
   which was trained on far more such pages.
 - **Special characters stay hard.** The transcriptions mark abbreviations with
   combining macrons and overlines, and use ¦, æ and ƒ: about 100 such characters in the
-  test set. Every model, local or frontier, got at least two-thirds of them wrong. 500
+  test set. Every model, local or frontier, got at least 60% of them wrong. 844
   pages was not enough to learn them, unlike the
   diplomatic conventions in the [Old Norse case study](old-norse.md), where they were
   most of what training taught.
 
-**Costs.** Training took 6–43 minutes for the 8B (50–500 pages) and 12–59 minutes for
-CHURRO-3B on one A100; the run with 1,100 pages took 84 minutes. Scoring 60 pages took
+**Costs.** Training took 6–43 minutes for the 8B (50–500 pages) and 12–93 minutes for
+CHURRO-3B (100–844 pages) on one A100; the 8B with 1,100 and 1,500 pages took 84 and
+118 minutes. Scoring 60 pages took
 18–80 minutes, longest for models that loop. Set `max_image_size` (here 1536) at the top
 of `data:`, not inside a source: in one of our runs it was ignored there, and training ran
 8× slower on 8,800-px CHURRO scans. `data.py` now warns about this. The frontier run
 (336 requests, 2.2M input and 0.3M output tokens) took under half an hour from a vis node.
 
-**Not yet tested:** transfer to the colonial archives (Koloniën,
-2.10.01/02) and to CHURRO's own Dutch test pages, and 50/500 pages with CHURRO data mixed
-in. The runner is
+## Does a model trained on one archive read another?
+
+We tested the same models, without further training, on two other sets of Dutch handwriting:
+
+- **Koloniën:** 55 pages from the Ministry of Colonies (Nationaal Archief 2.10.01/02,
+  [CC BY 4.0](https://zenodo.org/records/19549948)), 19th century: letters, but also
+  invoices, forms and registers with stamps and marginal numbers.
+- **CHURRO-DS Dutch handwriting:** CHURRO's own 60 Dutch test pages (research use only, so
+  not sent to API models).
+
+Page CER depends on the order in which a model reads the regions of a page: on a form,
+reading the stamp before the heading costs as much as misreading both. So we also report
+a **word error that ignores order and line breaks** (missing plus extra words, divided by the
+words on the page; it counts a misread word twice).
+
+| Model | States General: CER / word error | Koloniën: CER / word error | CHURRO Dutch: CER |
+|---|---|---|---|
+| Qwen3-VL-8B, untrained | 0.67 / 1.54 | 1.62 / 2.50 | 0.66 |
+| Qwen3-VL-8B + 500 pages + 1,000 CHURRO pages | 0.35 / 0.85 | 0.59 / 0.96 | 0.23 |
+| CHURRO-3B, untrained | 0.24 / 0.68 | 0.42 / 0.67 | **0.18** |
+| CHURRO-3B + 500 pages | 0.17 / 0.49 | 0.57 / 0.92 | 0.19 |
+| CHURRO-3B + all 844 pages, learning rate 5e-4 | 0.17 / 0.40 | 0.49 / 0.80 | 0.25 |
+| Claude Opus 5.5, no examples | 0.16 / 0.42 | 0.34 / 0.33 | – |
+| Gemini 3.1 Pro, no examples | 0.34 / 0.47 | **0.31 / 0.30** | – |
+| GPT-6.2, no examples | **0.13 / 0.35** | 0.37 / 0.33 | – |
+
+**What this shows:**
+
+- **Fine-tuning on one archive made CHURRO-3B worse on another.** On Koloniën, every
+  fine-tuned version did worse than the untrained one (word error 0.80–0.92 against
+  0.67), and the more it trained on the States General, the worse it did on CHURRO's own
+  Dutch pages (CER 0.18 → 0.19 → 0.25). A fine-tuned model is a model *for that
+  collection*: test it again before using it on other material.
+- **Frontier models carried over.** Their word error on Koloniën (0.30–0.33) was no worse
+  than on the States General. Their high page CER there comes from reading order on forms,
+  not from misreading: GPT-6.2 read nearly every line of a typical invoice correctly but
+  put the stamp and the marginal numbers in a different place.
+- **For forms and registers, check reading order before judging a model.** If you need
+  the text in a fixed order (for search, the order matters little; for an edition, it
+  matters a lot), transcribe by region (`unit: region`) rather than by page.
+
+**Not yet tested:** 50 pages with CHURRO data mixed in, and line-level training on these
+archives. The runner is
 [`experiments/dutch_archive.py`](https://github.com/PULdischo/trl-on-hpc/blob/main/experiments/dutch_archive.py);
 results are in
 [`experiments/dutch_archive_results.csv`](https://github.com/PULdischo/trl-on-hpc/blob/main/experiments/dutch_archive_results.csv).

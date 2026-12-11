@@ -42,6 +42,19 @@ OICEN519 = {"source": "xml", "path": "data/oicen/gt/AlexS", "unit": "line", "min
             "char_map": {"ı": "i", "ꞇ": "t", "ſ": "s", "ꝩ": "v", "ꝺ": "d"},
             "eval_fraction": 0.0, "test_fraction": 0.0, "seed": 42}  # fmt: skip
 OICEN519_LINES = 2363  # after the exclusions
+# OICEN-HTR Codex Wormianus (AM 242 fol), aligned to handrit.is images with `handrit.py align`.
+# Leave out images 22-23 (fol. 8r-8v, Bifrost's AM 242 test pages) and 15-18 (already in Bifrost's training set).
+# CodWorm writes ſ and ꝺ where Bifrost writes s and d.
+CODWORM = {"source": "xml", "path": "data/oicen/gt_aligned/CodWorm", "unit": "line", "min_chars": 2,
+           "xml_exclude": ["0015.xml", "0016.xml", "0017.xml", "0018.xml", "0022.xml", "0023.xml"],
+           "char_map": {"ſ": "s", "ꝺ": "d"}, "eval_fraction": 0.0, "test_fraction": 0.0, "seed": 42}  # fmt: skip
+CODWORM_LINES = 3784
+# OICEN-HTR Möðruvallabók (AM 132 fol) as a large test of a manuscript never trained on:
+# a random 2,000 of its 10,562 aligned lines (pages are shuffled before lines are taken).
+MB_TEST = {"source": "xml", "path": "data/oicen/gt_aligned/MB", "unit": "line", "min_chars": 2,
+           "char_map": {"ı": "i", "ꞇ": "t", "ſ": "s", "ꝩ": "v", "ꝺ": "d"},
+           "eval_fraction": 0.0, "test_fraction": 1.0, "seed": 42, "max_test_samples": 2000}  # fmt: skip
+MB_RUNS = ["qwen3vl8b_n0", "qwen3vl8b_n423_oicen519", "qwen3vl8b_n423_oicen519_cw"]
 MODELS = {"qwen3vl8b": "Qwen/Qwen3-VL-8B-Instruct", "qwen25vl3b": "Qwen/Qwen2.5-VL-3B-Instruct",
           "churro3b": "stanford-oval/churro-3B"}  # fmt: skip
 CHURRO_SYSTEM = "Transcribe the entirety of this historical document to XML format."
@@ -60,6 +73,8 @@ RUNS = {
     "qwen3vl8b_cremma1000_n423": ("qwen3vl8b", 423, 1, {"cremma": 1000}),
     # phase 2: ~2,400 more lines from other pages of AM 519 (one of the two test-only manuscripts)
     "qwen3vl8b_n423_oicen519": ("qwen3vl8b", 423, 1, {"oicen519": True}),
+    # phase 3: + ~3,800 lines of Codex Wormianus (AM 242 fol, a Bifrost training manuscript)
+    "qwen3vl8b_n423_oicen519_cw": ("qwen3vl8b", 423, 1, {"oicen519": True, "codworm": True}),
 }
 API_MODELS = ["claude-opus-5-5", "gpt-6.2-sol", "gemini-3.1-pro-preview"]
 
@@ -71,7 +86,7 @@ def make(run: str) -> dict:
         bifrost["max_train_samples"] = n
     cremma = extra.get("cremma")
     if extra.get("oicen519"):
-        data = {"sources": [bifrost, OICEN519]}
+        data = {"sources": [bifrost, OICEN519] + ([CODWORM] if extra.get("codworm") else [])}
     elif cremma:
         if not n:  # no Bifrost training lines: read only its test folder, all of it as the test split
             bifrost = {"source": "xml", "path": f"{BIFROST}/test", "unit": "line", "min_chars": 2,
@@ -105,6 +120,29 @@ def cfg_path(run: str) -> Path:
 
 
 @app.command()
+def mbtest(after: str = typer.Option("", help="job id of a training job to wait for"), dry_run: bool = typer.Option(False)):
+    """Score MB_RUNS on 2,000 lines of Möðruvallabók (AM 132 fol), a manuscript none of them trained on."""
+    queued = set(subprocess.run(["squeue", "--me", "-h", "-o", "%j"], capture_output=True, text=True).stdout.split())
+    for run in MB_RUNS:
+        cfg = make(run)
+        trains = cfg.pop("_trains")
+        cfg["data"] = dict(MB_TEST)
+        p = EXP / "configs" / NAME / f"{run}__mb.yaml"
+        p.write_text(yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True))
+        out = f"experiments/predictions/{NAME}/{run}__mb.jsonl"
+        adapter_dir = ROOT / f"experiments/runs/{NAME}/{run}/final"
+        if (ROOT / out).with_suffix(".summary.json").exists() or f"is-{run}-mb" in queued:
+            continue
+        dep = [f"--dependency=afterok:{after}"] if trains and not adapter_dir.exists() and after else []
+        if trains and not adapter_dir.exists() and not dep:
+            print(f"  skip {run}: not trained yet (pass --after <train job id>)")
+            continue
+        _sbatch(["--constraint=gpu80", f"--job-name=is-{run}-mb", "--gres=gpu:1", "--time=01:30:00", *dep, "predict.slurm",
+                 str(p.relative_to(ROOT)), *(["--adapter", str(adapter_dir.relative_to(ROOT))] if trains else ["--no-adapter"]),
+                 "--batch-size", "32", "--out", out], dry_run)  # fmt: skip
+
+
+@app.command()
 def configs():
     for run in RUNS:
         p = cfg_path(run)
@@ -133,6 +171,7 @@ def submit(dry_run: bool = typer.Option(False)):
             _, n, _, extra = RUNS[run]
             # OICEN crops are ~2,000 px wide, not ~4,500: assume ~0.4 of a Bifrost line's time
             lines = n + extra.get("cremma", 0) * 0.15 + (OICEN519_LINES * 0.4 if extra.get("oicen519") else 0)
+            lines += CODWORM_LINES * 1.1 if extra.get("codworm") else 0  # full-resolution crops of 8,000-px scans
             minutes = lines * extra.get("epochs", 3) * 1.4 / 60 + 10
             lane = ["--qos=gpu-test", "--time=01:00:00"] if minutes <= 45 else [f"--time={int(minutes * 1.5) // 60:02d}:{int(minutes * 1.5) % 60:02d}:00"]
             tid = _sbatch([*common, *lane, "train.slurm", str(cfg_path(run).relative_to(ROOT))], dry_run)

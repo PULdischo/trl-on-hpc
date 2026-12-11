@@ -74,6 +74,7 @@ nav:
   - data.md
   - using-models.md
 - Guidance:
+  - guidance/decide.md
   - guidance/how-much-data.md
   - guidance/choosing-a-model.md
   - guidance/languages.md
@@ -81,6 +82,8 @@ nav:
   - case-studies/index.md
   - case-studies/old-norse.md
   - case-studies/dutch-archives.md
+  - case-studies/icelandic-print.md
+  - case-studies/vision-or-language.md
 - Reference:
   - reference/config.md
   - reference/troubleshooting.md
