@@ -44,8 +44,10 @@ This page sums up what our experiments found. The numbers behind each step are i
    Dutch archive did *worse* than the untrained one on another; frontier models carried
    over. See [Dutch archives](../case-studies/dutch-archives.md#does-a-model-trained-on-one-archive-read-another).
 8. **Keep the vision tower in the LoRA targets** (the default configs do). For new letter
-   shapes, ligatures and abbreviation marks it matters more than the language model; see
-   [Vision or language?](../case-studies/vision-or-language.md).
+   shapes, ligatures and abbreviation marks it matters more than the language model. On
+   lines in an unfamiliar script, training the whole tower (`preset:language+vision`) gave
+   slightly lower error rates than the default at almost no extra cost; see
+   [Vision or language?](../case-studies/vision-or-language.md#should-the-default-train-the-whole-vision-tower).
 
 ## Things that cost us time
 

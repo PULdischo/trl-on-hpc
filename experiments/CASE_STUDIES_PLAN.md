@@ -842,3 +842,16 @@ the expensive part of V2 (up to 80 min for the 8B).
 ### Order
 V1 first (cheapest per answer, and it decides most of the question), then V2. V3 and V4
 only if V1 shows a real difference, to find out where it holds.
+
+**Submitted 2026-12-11.** V1: `case_c.py submit --arm D --arm VL --seed 1 --seed 2 --seed 3`
+(20 jobs, train + predict in one job via `experiments/train_predict.slurm`; VL seed 1 is the
+Case C run). V2: `vision_default.py submit` (4 jobs; D = the original runs' predictions).
+Collect with `case_c.py collect` (now has a `seed` column) and `vision_default.py collect`.
+
+**Results (2026-12-11).** V1, mean of 3 seeds, D → F: control 0.102 → 0.095 (ranges touch),
+oldnorse 0.121 → 0.115, kurrent 0.147 → 0.136, syriac 0.149 → 0.144, ÖNB 0.455 → 0.447.
+F clearly better on 3 of 4 line cells; cost ≈ equal (51.3M vs 48.4M params, same time, ≤1.2 GB).
+V2 (seed 1): Dutch 0.496 → 0.251 (loops 4 → 0), en_print 0.616 → 0.634, is-print 0.008 → 0.007,
+es_handwriting 0.678 → 0.848 (loops 20 → 27; non-looping pages equal). es_handwriting is
+outside the earlier seed range (0.63–0.70), so the rule is not met yet: D and F seeds 2–3
+submitted for es_handwriting (`vision_default.py`, SEEDED). Default unchanged until then.

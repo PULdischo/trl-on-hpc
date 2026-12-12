@@ -31,15 +31,13 @@ MLP layers of the vision tower (306 layers).
 
 Character error rate on held-out lines (3 epochs, LoRA r=16, learning rate 1e-4):
 
-| Cell | Untrained | Vision tower only | Language model only | Both | Both + projector |
-|---|---|---|---|---|---|
-| Medieval French | 0.280 | 0.125 | 0.191 | **0.091** | **0.091** |
-| Old Norse | 0.425 | 0.161 | 0.212 | **0.116** | 0.123 |
-| German Kurrent | *being re-run* | | | | |
-| Syriac | 1.55 | 0.165 | 0.300 | **0.144** | **0.144** |
-| Syriac, another manuscript (ÖNB Cod. Syr. 1, Serto) | 1.58 | 0.591 | 0.562 | 0.441 | **0.430** |
-
-For Old Norse, the repo's default targets gave 0.120 on the same data.
+| Cell | Untrained | Vision tower only | Language model only | Both | Both + projector | Repo default |
+|---|---|---|---|---|---|---|
+| Medieval French | 0.280 | 0.125 | 0.191 | **0.091** | **0.091** | 0.099 |
+| Old Norse | 0.425 | 0.161 | 0.212 | **0.116** | 0.123 | 0.122 |
+| German Kurrent | 0.607 | 0.187 | 0.317 | **0.137** | 0.144 | 0.144 |
+| Syriac | 1.55 | 0.165 | 0.300 | **0.144** | **0.144** | 0.149 |
+| Syriac, another manuscript (ÖNB Cod. Syr. 1, Serto) | 1.58 | 0.591 | 0.562 | 0.441 | **0.430** | 0.446 |
 
 **What this shows so far:**
 
@@ -55,13 +53,58 @@ For Old Norse, the repo's default targets gave 0.120 on the same data.
   different hand and script variant (Serto rather than Estrangela), every model made 2 to
   4 times as many errors, and the vision tower alone did no better than the language model
   alone. Train on the hands you need to read.
+- **Knowing the language is not enough to read the script.** The model knows 19th-century
+  German, but untrained it got 61% of Kurrent characters wrong. Training the language model
+  alone halved that; training the vision tower cut it by more than two thirds.
 - **Untrained, the model cannot read Syriac at all:** it answers in Arabic script (CER above
   1). 2,500 lines from one manuscript brought it to 0.14.
 
-Whether the default should change from `language+vision_mlp` to `language+vision` is being
-tested across more material; see the [plan](https://github.com/PULdischo/trl-on-hpc/blob/main/experiments/CASE_STUDIES_PLAN.md).
+## Should the default train the whole vision tower?
+
+The repo's default trains the language model and only the MLP layers of the vision tower
+(`preset:language+vision_mlp`). The table above suggests training the whole tower
+(`preset:language+vision`) is a little better. One run per setting can't show a difference
+this small, so we repeated both with two more seeds (a different 2,500-line sample and
+training order) and fixed the rule for changing the default before seeing the results:
+change it only if the whole tower wins by more than the spread between seeds on at least
+3 of the 4 line sets, and is no worse than that spread on any page set.
+
+**Lines: mean of 3 seeds (range)**
+
+| Cell | Default (vision MLP) | Whole vision tower | Clear difference? |
+|---|---|---|---|
+| Medieval French | 0.102 (0.097–0.109) | 0.095 (0.091–0.097) | no: the ranges touch |
+| Old Norse | 0.121 (0.119–0.123) | 0.115 (0.113–0.117) | yes |
+| German Kurrent | 0.147 (0.144–0.150) | 0.136 (0.131–0.139) | yes |
+| Syriac | 0.149 (0.148–0.149) | 0.144 (0.143–0.145) | yes |
+| Syriac, another manuscript | 0.455 (0.446–0.461) | 0.447 (0.441–0.453) | no |
+
+The whole tower was better on every set, by 3–8%, and clearly so on three of four. It
+costs almost nothing: 6% more trainable parameters (51 M instead of 48 M), the same training
+time within a few percent, and at most about 1 GB more GPU memory.
+
+**Pages: one seed per setting**
+
+| Page set | Default: CER (median) | Whole tower: CER (median) | Pages that ran away (default → whole tower) |
+|---|---|---|---|
+| Dutch archives, 500 pages | 0.496 (0.180) | 0.251 (0.175) | 4 → 0 |
+| English print, 50 pages | 0.616 (0.020) | 0.634 (0.020) | 8 → 10 |
+| Icelandic print, 179 pages | 0.008 | 0.007 | none |
+| Spanish handwriting, 100 pages | 0.678 (0.325) | 0.848 (0.520) | 20 → 27 |
+
+On pages, the differences come from pages where the model starts repeating itself and
+does not stop. Leaving those pages out, the two settings read the same (Spanish
+handwriting median 0.268 vs 0.276; Dutch 0.167 vs 0.173). Whether the Spanish result is
+real or one unlucky run is being checked with two more seeds of each setting.
+
+**Until then:** the default stays `language+vision_mlp`. If your material is line-level
+and in an unfamiliar script, `target_modules: preset:language+vision` is a safe choice that
+gave slightly lower error rates in every test here.
 
 The runner is
 [`experiments/case_c.py`](https://github.com/PULdischo/trl-on-hpc/blob/main/experiments/case_c.py);
 results are in
 [`experiments/case_c_results.csv`](https://github.com/PULdischo/trl-on-hpc/blob/main/experiments/case_c_results.csv).
+The page runs are
+[`experiments/vision_default.py`](https://github.com/PULdischo/trl-on-hpc/blob/main/experiments/vision_default.py)
+([results](https://github.com/PULdischo/trl-on-hpc/blob/main/experiments/vision_default_results.csv)).

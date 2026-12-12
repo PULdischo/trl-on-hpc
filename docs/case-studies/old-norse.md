@@ -19,9 +19,10 @@ abbreviation marks, MUFI letters such as ꝼ ꝛ ⁊, and private-use characters
 | Qwen3-VL-8B + 423 lines, 3 epochs | 0.19 | 0.15 | 0.24 | 37% |
 | Qwen3-VL-8B + 423 lines, 6 epochs | 0.16 | 0.10 | 0.21 | 21% |
 | Qwen3-VL-8B + 423 lines, 10 epochs | 0.14 | 0.09 | 0.20 | 19% |
-| **Qwen3-VL-8B + 423 lines + 2,363 OICEN-HTR lines of AM 519 a 4to, 3 epochs** | **0.12** | **0.09** | **0.15**\* | **18%** |
+| Qwen3-VL-8B + 423 lines + 2,363 OICEN-HTR lines of AM 519 a 4to, 3 epochs | 0.12 | 0.09 | 0.15\* | 18% |
+| **… + 3,784 OICEN-HTR lines of Codex Wormianus (AM 242 fol), 3 epochs** | **0.10** | **0.05** | **0.14**\* | **13%** |
 
-\* AM 519 a 4to is no longer unseen in this run: other pages of it were trained on. On AM 132 fol, still unseen, CER fell from 0.28 to 0.21.
+\* AM 519 a 4to is no longer unseen in these runs: other pages of it were trained on. On AM 132 fol, still unseen, CER fell from 0.28 to 0.21, and to 0.19 with Codex Wormianus.
 
 **What this shows:**
 
@@ -40,6 +41,17 @@ abbreviation marks, MUFI letters such as ꝼ ꝛ ⁊, and private-use characters
   `char_map` and added to the 423 lines, its 2,363 lines cut AM 519 errors from
   0.18 to 0.08 in 3 epochs, and also helped the manuscript neither source
   covers (AM 132 fol: 0.28 to 0.21).
+- **More pages of a manuscript you already have still help.** Codex Wormianus
+  (AM 242 fol) is one of the two Bifrost training manuscripts; 3,784 more of its
+  lines from OICEN-HTR roughly halved errors on its own test pages (0.087 to 0.053)
+  and helped a little elsewhere (AM 132 fol: 0.21 to 0.19). The price: those lines
+  come from 8,000-px scans, and training took 9 hours.
+- **A large unseen manuscript is still much harder.** On 2,000 lines of
+  Möðruvallabók (AM 132 fol) transcribed by OICEN-HTR, the untrained model scored
+  0.54, the model trained on Bifrost and AM 519 0.33, and the one also trained on
+  Codex Wormianus 0.31. These are higher than the Bifrost scores for the same
+  manuscript partly because OICEN-HTR's conventions only partly match Bifrost's
+  after `char_map`; compare the runs with each other, not with the table above.
 - **Related material helps only alongside your own lines.** 1,000 medieval
   French lines (CREMMA) taught none of the Old Norse letters. Added to the
   423 Bifrost lines, they helped about as much as 3 more epochs did.
@@ -47,6 +59,9 @@ abbreviation marks, MUFI letters such as ꝼ ꝛ ⁊, and private-use characters
   took about 1.4 s per line per epoch, against 0.2 s for CREMMA. Set
   `max_image_size` (e.g. 1536) if your images are that large.
 
-Details and next steps (more OICEN-HTR manuscripts, and printed Icelandic) are in
+Printed Icelandic has its own [case study](icelandic-print.md). OICEN-HTR's
+transcriptions were matched to handrit.is images with `python handrit.py align`;
+those images have no published licence, so they are not redistributed here.
+Details are in
 `experiments/CASE_STUDIES_PLAN.md`; the runner is `experiments/icelandic.py`, and
 `python analysis.py <predictions.jsonl>` breaks errors down by kind of character.
