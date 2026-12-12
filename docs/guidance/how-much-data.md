@@ -1,9 +1,15 @@
 # How much data and time
 
-How many transcribed pages does fine-tuning need, how long does it take, and how
-much better does the model get? We measured it for three kinds of material. We trained
-Qwen2.5-VL-3B on growing random subsets of training data and scored every run on the
-same held-out test pages. Those pages were never trained on.
+How many transcribed pages does fine-tuning need, how long does it take, and how much
+better does the model get? We measured it for three kinds of material.
+
+**In short:** printed pages need little or no training (50–250 pages); handwriting keeps
+improving with every page you add. If your transcriptions are already segmented into
+lines, train on lines: 1,000 lines, about 35 pages, did better than 1,000 whole pages.
+
+We trained Qwen2.5-VL-3B on growing random subsets of the training data and scored every
+run on the same held-out test pages, which were never trained on. The scores are the
+character error rate (CER): 0.05 means 5 wrong characters in 100, and lower is better.
 
 | Experiment | Training data | Test set |
 |---|---|---|
@@ -22,8 +28,7 @@ same held-out test pages. Those pages were never trained on.
 | Handwritten pages | poor: 49% | 100 pages: 35% · 250: 27% · 1,000: 24% | 10–90 min |
 | Manuscript **lines** (ALTO/PAGE) | poor: 31% | 250 lines: 16% · 1,000: 10.5% · 5,000: 6% · 10,000: 4% | 3–155 min |
 
-CER = character error rate: 0.05 means 5 wrong characters in 100. The table gives the
-median page (or line). The full results are in [`experiments/results.csv`](https://github.com/PULdischo/trl-on-hpc/blob/main/experiments/results.csv).
+The table gives the median page or line: half the pages did better, half worse. The full results are in [`experiments/results.csv`](https://github.com/PULdischo/trl-on-hpc/blob/main/experiments/results.csv).
 
 What this means in practice:
 
@@ -38,10 +43,11 @@ What this means in practice:
    CHURRO-3B on 100 more pages of the same kind of material did not improve it. Use
    your own pages to adapt it to a hand or collection that CHURRO doesn't cover: on
    [Dutch archival pages](../case-studies/dutch-archives.md), 500 pages cut its median
-   error from 0.21 to 0.13 (100 pages helped little; use learning rate `5e-4` there).
+   error from 0.21 to 0.13, and all 844 pages to 0.12 (100 pages helped little; use
+   learning rate `5e-4` with few pages).
 3. **Print needs little data.** A general model already reads clean print well. About
    250 pages takes most of what fine-tuning can add (spelling conventions, long s, layout).
-4. **More data keeps helping for handwriting and lines.** Nothing levelled off by
+4. **More data keeps helping for handwriting and lines.** Nothing leveled off by
    1,000 pages or 10,000 lines. Each doubling of the data cut the line error rate by
    about a fifth (corpus CER 0.20 → 0.16 → 0.13 → 0.10 → 0.08 at 250, 500, 1,000, 2,500, 5,000
    lines, and 0.065 at 10,000).
@@ -72,6 +78,11 @@ newspaper pages take longest. The whole experiment (35 runs, plus the extra
 decoding and checking runs) used about 29 A100-hours. To reproduce or extend
 it, see `experiments/learning_curves.py`.
 
+The curves use Qwen2.5-VL-3B. The example configs now use Qwen3-VL-8B, which reads better
+untrained and ends up at about the same place after training (on 1,000 medieval lines,
+CER 0.108 against 0.103; see [Which model?](choosing-a-model.md)). On lines, the 8B trained
+at about 0.2 s per line per epoch on an A100, a little faster than the table above.
+
 ## Caveats
 
 - One random subset per size above 100 examples. Repeated runs at 50–500 examples
@@ -90,3 +101,9 @@ it, see `experiments/learning_curves.py`.
   and the "fit" columns in `results.csv` (pages under 5,000 characters), avoid this.
 - CER here is case- and whitespace-sensitive. NLS (in `results.csv`, as reported by
   CHURRO) ignores both.
+
+## Next steps
+
+- [Which model?](choosing-a-model.md) compares these results with bigger open models and
+  commercial APIs.
+- The [decision guide](decide.md) turns these numbers into a plan for your collection.

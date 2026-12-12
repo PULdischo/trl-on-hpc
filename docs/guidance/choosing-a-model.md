@@ -1,10 +1,19 @@
 # Which model? Bigger open models and frontier APIs
 
-We also compared other models on the same test items. With no training, we ran
+Is a bigger open model worth the extra GPU time? Does a commercial model, such as Claude,
+Gemini or GPT, already read your material well enough? We compared them on the same test
+items as our [learning curves](how-much-data.md).
+
+**In short:** bigger open models barely helped. A specialist trained on historical
+documents (CHURRO-3B) beat every general open model. Frontier models read ordinary
+handwriting best with no training, but a model fine-tuned on your own transcriptions wins
+when your conventions are unusual.
+
+We compared other models on the same test items. With no training, we ran
 three larger open models and three frontier models through the Princeton AI
 Sandbox. The frontier models were given either no examples or 3 transcribed
 example pages in the prompt (k=3). Qwen3-VL-8B was also fine-tuned on one point
-of each curve. The table gives median CER; *failed* counts pages that looped,
+of each curve. The table gives the median CER (lower is better); *failed* counts pages that looped,
 were cut off, came back empty or were refused (out of 60). The full table is in
 `experiments/size_results.csv`, and the design is in `experiments/CASE_STUDIES_PLAN.md`.
 
@@ -22,11 +31,11 @@ were cut off, came back empty or were refused (out of 60). The full table is in
 \* fine-tuned on 100 Spanish pages, 50 print pages or 1,000 lines. Medieval lines: the 200
 lines the API models were given. k=3 rows for pages: 30 pages.
 
-**What we found:**
+## What we found
 
 - **Bigger open models don't help much.**
   - Qwen3-VL-8B reads better than Qwen2.5-VL-3B with no training (Spanish
-    handwriting 0.335 vs 0.49), trains just as fast, and fits on a 40 GB A100.
+    handwriting 0.335 vs 0.49), trains as fast, and fits on a 40 GB A100.
   - The 27B and 35B models were no better than the 8B, and took 4–5× as long
     per page (52–81 s vs 15 s).
   - After fine-tuning, the 8B and the 3B end up in the same place
@@ -48,13 +57,15 @@ lines the API models were given. k=3 rows for pages: 30 pages.
     "recitation" of copyrighted text. Check refusals if you send printed books
     to an API.
 
-**Recommendations** (summed up with the case studies in the [decision guide](decide.md)):
+## Recommendations
+
+These are summed up, with the case studies, in the [decision guide](decide.md).
 
 1. **Default to Qwen3-VL-8B** for fine-tuning. The example configs use it,
    with `target_modules: preset:language+vision`.
 2. **Try a specialist first.** If CHURRO-DS covers your material, start with
    CHURRO-3B ([Route C](../walkthrough.md#route-c-both-measured-on-your-own-pages) of the walkthrough).
-   On Dutch archival handwriting, CHURRO-3B fine-tuned on 500 pages was the best model we
+   On Dutch archival handwriting, CHURRO-3B fine-tuned on all 844 pages was the best model we
    trained ([case study](../case-studies/dutch-archives.md)).
 3. **Run a frontier model on 20–50 of your test pages before you transcribe
    hundreds**, with `api_predict.py` (see below).
@@ -72,11 +83,13 @@ lines the API models were given. k=3 rows for pages: 30 pages.
 4. **Use `retry_loops`** with local models on whole pages. Loops are the main
    way they fail.
 
-**Comparing with frontier models yourself.**
+## Compare frontier models on your own pages
+
 - [`api_predict.py`](https://github.com/PULdischo/trl-on-hpc/blob/main/api_predict.py) sends the test split of any config to
   API models and scores the answers exactly like `predict.py`.
-- It runs on a login or vis node (internet, no GPU). The key goes in `.env`
-  as `AI_SANDBOX_KEY=...`. `.env` is git-ignored; keep it `chmod 600`.
+- It runs on a login or vis node (internet, no GPU). Put your Princeton AI Sandbox key in
+  a file called `.env` as `AI_SANDBOX_KEY=...`. Git ignores `.env`; run `chmod 600 .env`
+  so only you can read it.
 - Each item goes to all models at once, so a budget limit cuts all models
   off at the same point. Re-running resumes where it stopped.
 
@@ -84,11 +97,21 @@ lines the API models were given. k=3 rows for pages: 30 pages.
 python api_predict.py run configs/my_pages.yaml \
     --model claude-opus-5-5 --model gpt-6.2-sol --model gemini-3.1-pro-preview \
     --shots 0 --shots 3 --limit my_pages=50
-# then: send again the answers that hit the token limit, with a higher one
+```
+
+`--limit my_pages=50` sends a random sample of 50 test items for the config `my_pages`, instead of all of them. Afterwards, send again the answers that
+hit the token limit, with a higher one:
+
+```bash
 python api_predict.py run configs/my_pages.yaml --model ... --redo-capped --max-tokens 16384
 ```
 
-Only send material you are allowed to share with the provider: check its
-rights and the Sandbox's data terms first. Our run (about 1,700 requests, 4.2M input and
+/// warning | Only send material you may share
+Check the material's rights and the Sandbox's data terms before sending anything to an
+API. Datasets marked "research use only", such as CHURRO-DS, and images without a
+published license should stay on the cluster.
+///
+
+Our run (about 1,700 requests, 4.2M input and
 0.8M output tokens) stayed well within the Sandbox's $250/month limit. The open-model
 runs took 10.5 A100-hours (`experiments/model_size.py`).

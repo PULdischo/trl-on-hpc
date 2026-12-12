@@ -164,7 +164,7 @@ def run(
     configs: list[Path] = typer.Argument(..., help="Test-set configs (their test split is used)"),
     model: list[str] = typer.Option(..., help="API model name; repeat for several"),
     shots: list[int] = typer.Option([0], help="Few-shot examples from the train split; repeat, e.g. --shots 0 --shots 3"),
-    limit: list[str] = typer.Option([], help="Per-task sample size, e.g. cremma_lines=200"),
+    limit: list[str] = typer.Option([], help="Sample size per config, by file or folder name, e.g. my_pages=50"),
     workers: int = typer.Option(3, help="Items in flight at once (each goes to every model)"),
     out: Path = typer.Option(OUT, help="Output folder"),
     max_tokens: int = typer.Option(None, help="Output token limit (default 4096 for pages, 1024 for lines)"),
@@ -186,7 +186,8 @@ def run(
         limit_tokens = max_tokens or (1024 if unit_lines else 4096)  # room for low-effort reasoning before the answer
         answer_cap = cfg.get("predict", {}).get("max_new_tokens", 512)  # what the open models were allowed
         shot_rows = [train[i] for i in random.Random(0).sample(range(len(train)), max(shots))] if max(shots) else []
-        for i in _sample(len(test), int(limits[name]) if name in limits else None):
+        n = limits.get(config.stem, limits.get(name))  # the config's file name, or its folder's
+        for i in _sample(len(test), int(n) if n else None):
             tasks.append(dict(task=name, config=str(config), formatter=formatter, row_index=i, test=test,
                               shot_rows=shot_rows, max_tokens=limit_tokens, answer_cap=answer_cap))  # fmt: skip
     # zero-shot first, then few-shot; within each, interleave the tasks item by item

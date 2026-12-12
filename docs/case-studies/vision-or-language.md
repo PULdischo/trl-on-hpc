@@ -5,6 +5,11 @@ features, and a **language model** that writes the text. A small **projector** c
 them. LoRA can adapt any of them. When a model reads a script or a language badly, which
 part needs the training?
 
+**In short:** train both, and above all train the vision tower. Reading new letter shapes,
+ligatures and abbreviation marks turned out to be mostly a visual problem, even for a
+language the model did not know. Training the whole vision tower, not only part of it,
+was slightly better everywhere and is now the default.
+
 We trained Qwen3-VL-8B on about 2,500 lines of each of four kinds of material, adapting a
 different part each time, and scored every version on held-out lines:
 
@@ -40,7 +45,7 @@ Character error rate on held-out lines (3 epochs, LoRA r=16, learning rate 1e-4)
 | Syriac | 1.55 | 0.165 | 0.300 | **0.144** | **0.144** | 0.149 |
 | Syriac, another manuscript (ÖNB Cod. Syr. 1, Serto) | 1.58 | 0.591 | 0.562 | 0.441 | **0.430** | 0.446 |
 
-**What this shows so far:**
+### What this shows
 
 - **Train both parts.** Adapting both towers was best in every cell, by a clear margin
   over either alone.
@@ -117,6 +122,8 @@ within 4% and no extra GPU memory in these runs.
 preset:language+vision`). It was better on every line set, clearly so on three of four,
 and no worse on pages, for almost no extra cost. If you trained with the earlier default,
 there is no need to retrain: the difference is a few percent.
+
+## Reproduce it
 
 The runner is
 [`experiments/case_c.py`](https://github.com/PULdischo/trl-on-hpc/blob/main/experiments/case_c.py);

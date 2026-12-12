@@ -5,6 +5,11 @@ more. Is it better to fine-tune a general model on those pages, to start from a 
 model, or to add related pages from a public dataset? We tested this on 17th–18th-century
 Dutch archival handwriting from the Nationaal Archief.
 
+**In short:** with no training at all, a frontier model (GPT-6.2) read these pages best.
+Among models you can run yourself, the specialist CHURRO-3B fine-tuned on this archive did
+best, with a median error of about one character in eight. But a model fine-tuned on one
+archive read another archive *worse* than before, so test again before reusing it.
+
 - **Data:** [Staten-Generaal ground truth](https://zenodo.org/records/19551834)
   (Nationaal Archief, archive 1.01.02, CC BY 4.0): 904 PAGE XML pages
   from 814 inventory numbers. Resolutions, registers, letters, accounts.
@@ -21,6 +26,7 @@ Dutch archival handwriting from the Nationaal Archief.
 | Qwen3-VL-8B + 50 pages | 1.03 | 0.36 | 22 | 15 |
 | Qwen3-VL-8B + 100 pages | 1.00 | 0.29 | 21 | 13 |
 | Qwen3-VL-8B + 500 pages | 0.50 | 0.18 | 11 | 5 |
+| Qwen3-VL-8B + 500 pages, whole vision tower trained (the new default) | 0.25 | 0.18 | 8 | 1 |
 | Qwen3-VL-8B + 100 pages + 1,000 CHURRO Dutch pages | 0.34 | 0.20 | 8 | 2 |
 | CHURRO-3B, untrained | 0.24 | 0.21 | 4 | 2 |
 | CHURRO-3B + 100 pages | 0.34 | 0.18 | 9 | 1 |
@@ -33,14 +39,15 @@ Dutch archival handwriting from the Nationaal Archief.
 | Gemini 3.1 Pro (preview), no examples / 3 example pages | 0.34 / 0.34 | 0.12 / 0.09 | 7 / 6 | 4 / 4 |
 | **GPT-6.2, no examples / 3 example pages** | **0.13 / 0.12** | **0.08 / 0.08** | **4 / 3** | **0 / 0** |
 
-CER is over all characters of all test pages, so a page that loops (repeats until the token
+Lower is better in every column. CER (character error rate) is the share of characters
+the model got wrong: 0.12 means about one in eight. It is over all characters of all test pages, so a page that loops (repeats until the token
 limit) can count several times over: a CER above 1 means more wrong characters than the
 reference has. The median shows a typical page. All local runs used `retry_loops`. The
 frontier models were run with [`api_predict.py`](https://github.com/PULdischo/trl-on-hpc/blob/main/api_predict.py)
 through the Princeton AI Sandbox, with the same prompt, image size and 4,096-token limit;
 the example pages came from the training split.
 
-**What this shows:**
+## What this shows
 
 - **Frontier models read these pages best, with no training.** GPT-6.2 made about a
   quarter fewer errors on a typical page than the best model we trained (median 0.08 vs
@@ -55,7 +62,11 @@ the example pages came from the training split.
 - **On whole archival pages, the general model's problem is failing, not reading.**
   Qwen3-VL-8B's median page is not far behind (0.18 after 500 pages), but 1 in 5 pages
   came out wrong, mostly by repeating a phrase or a row of dashes until the token
-  limit, on ordinary resolutions and letters as well as on accounts.
+  limit, on ordinary resolutions and letters as well as on accounts. Training the whole
+  vision tower, the repo's default since our [vision-tower tests](vision-or-language.md#should-the-default-train-the-whole-vision-tower),
+  halved the overall CER (0.50 to 0.25) with the median unchanged, because fewer pages
+  failed. That is one run; on Spanish pages the number of failed pages varied as much
+  between repeated runs.
 - **Frontier models loop too.** Gemini repeated rows of dashes or dots until the token
   limit on 4 pages, which is why its overall CER (0.34) is far above its median.
   Claude's 2 capped pages were not loops but pages of more than 10,000 characters.
@@ -107,7 +118,7 @@ words on the page; it counts a misread word twice).
 | Gemini 3.1 Pro, no examples | 0.34 / 0.47 | **0.31 / 0.30** | – |
 | GPT-6.2, no examples | **0.13 / 0.35** | 0.37 / 0.33 | – |
 
-**What this shows:**
+### What this shows
 
 - **Fine-tuning on one archive made CHURRO-3B worse on another.** On Koloniën, every
   fine-tuned version did worse than the untrained one (word error 0.80–0.92 against
@@ -121,6 +132,8 @@ words on the page; it counts a misread word twice).
 - **For forms and registers, check reading order before judging a model.** If you need
   the text in a fixed order (for search, the order matters little; for an edition, it
   matters a lot), transcribe by region (`unit: region`) rather than by page.
+
+## Reproduce it
 
 **Not yet tested:** 50 pages with CHURRO data mixed in, and line-level training on these
 archives. The runner is

@@ -4,6 +4,10 @@ Print is usually where general models need least help. Does that hold for a smal
 language set in an unusual typeface? We tested an Icelandic medical handbook printed in
 Fraktur (blackletter), the typeface of German books of the time.
 
+**In short:** untrained models read the Fraktur well but wrote modern spelling instead of
+the spelling on the page. Fine-tuning on 179 pages, which took 11–16 minutes, brought the
+error rate under 1 character in 100.
+
 - **Data:** *Lækningabók fyrir almúga* (Jón Pétursson, Copenhagen 1834), transcribed page
   by page in [Lækningasafn](https://github.com/thorkellmani/Laekningasafn) (transcriptions
   CC0). The scans come from [Bækur.is](https://baekur.is); their reuse terms are not
@@ -15,6 +19,10 @@ Fraktur (blackletter), the typeface of German books of the time.
   writes *ð*), running heads included, words broken across lines joined, line breaks
   not kept (paragraphs are one line).
 
+Lower is better in every column. *Special letters wrong* is the share of the book's
+spellings that modern Icelandic writes differently (*ſ*, *ø*, and *d* for *ð*) that the
+model got wrong.
+
 | Model | CER | median CER | special letters wrong | training time |
 |---|---|---|---|---|
 | Qwen3-VL-8B, untrained | 0.103 | 0.103 | 86% | – |
@@ -25,10 +33,10 @@ Fraktur (blackletter), the typeface of German books of the time.
 
 (On one A100; scoring the 42 test pages took 5–10 minutes. No page looped or was cut off.)
 
-**What this shows:**
+## What this shows
 
-- **The untrained models read Fraktur well but modernise the spelling.** Most of their
-  errors are not misreadings: Qwen3-VL-8B wrote none of the book's 2,359 long s as *ſ*
+- **The untrained models read Fraktur well but modernize the spelling.** Most of their
+  errors are not misreadings: Qwen3-VL-8B wrote none of the 2,359 long s on the test pages as *ſ*
   (it wrote *s* or *f*), wrote *ð* 403 times where the book prints *d*, and *ö* for *ø*.
   That is correct modern Icelandic and wrong as a transcription.
 - **A small amount of training fixes it.** 50 pages halved the error; all 179 pages cut
@@ -37,8 +45,10 @@ Fraktur (blackletter), the typeface of German books of the time.
 - **Here the specialist and the general model end up level.** CHURRO-3B starts slightly
   better and finishes slightly better, but either is good enough.
 - **This is the [Old Norse](old-norse.md) lesson again, for print:** what fine-tuning adds
-  is *your* transcription conventions. If you want modernised text, an untrained model
+  is *your* transcription conventions. If you want modernized text, an untrained model
   may already give it to you; if you want the page as printed, train on a few dozen pages.
+
+## Reproduce it
 
 The runner is
 [`experiments/icelandic_print.py`](https://github.com/PULdischo/trl-on-hpc/blob/main/experiments/icelandic_print.py).

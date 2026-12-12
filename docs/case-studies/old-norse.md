@@ -5,9 +5,18 @@ seen? We used [Bifrost](https://zenodo.org/records/15366896) (CC BY 4.0), which 
 lines from medieval Icelandic manuscripts in a strictly diplomatic transcription:
 abbreviation marks, MUFI letters such as ꝼ ꝛ ⁊, and private-use characters.
 
+**In short:** 8 transcribed pages (423 lines) were enough for Qwen3-VL-8B to beat every
+frontier model, mostly by learning the special characters and abbreviation marks. More
+lines from related transcriptions brought the error rate down to 0.10. A manuscript the
+model had never seen remained about three times harder.
+
 - **Training:** 423 lines from 8 pages of AM 242 fol and AM 334 fol.
 - **Testing:** 212 lines from other pages of the same two manuscripts, and
   237 lines from two manuscripts never trained on (AM 132 fol, AM 519 a 4to).
+
+CER is the character error rate: 0.10 means one character in ten is wrong, and lower is
+better. *MUFI characters wrong* is the share of special characters
+([MUFI](https://mufi.info) letters and abbreviation marks) the model got wrong.
 
 | Model | CER | trained-on manuscripts | unseen manuscripts | MUFI characters wrong |
 |---|---|---|---|---|
@@ -24,7 +33,7 @@ abbreviation marks, MUFI letters such as ꝼ ꝛ ⁊, and private-use characters
 
 \* AM 519 a 4to is no longer unseen in these runs: other pages of it were trained on. On AM 132 fol, still unseen, CER fell from 0.28 to 0.21, and to 0.19 with Codex Wormianus.
 
-**What this shows:**
+## What this shows
 
 - **Unusual conventions are where fine-tuning pays off.** Eight pages were
   enough to beat every frontier model, also on manuscripts never trained on.
@@ -59,9 +68,11 @@ abbreviation marks, MUFI letters such as ꝼ ꝛ ⁊, and private-use characters
   took about 1.4 s per line per epoch, against 0.2 s for CREMMA. Set
   `max_image_size` (e.g. 1536) if your images are that large.
 
+## Reproduce it
+
 Printed Icelandic has its own [case study](icelandic-print.md). OICEN-HTR's
 transcriptions were matched to handrit.is images with `python handrit.py align`;
-those images have no published licence, so they are not redistributed here.
+those images have no published license, so they are not redistributed here.
 Details are in
 `experiments/CASE_STUDIES_PLAN.md`; the runner is `experiments/icelandic.py`, and
 `python analysis.py <predictions.jsonl>` breaks errors down by kind of character.

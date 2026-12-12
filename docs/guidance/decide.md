@@ -11,7 +11,7 @@ This page sums up what our experiments found. The numbers behind each step are i
 |---|---|---|
 | **Unusual transcription conventions**: diplomatic transcription, special letters (MUFI), abbreviation marks you want kept | fine-tuning on your own lines | from the start: 8 transcribed pages beat every frontier model on Old Norse |
 | **Ordinary but difficult handwriting** in a language the big models know (17th-century Dutch, early-modern Spanish) | a frontier model, if you may send the material to an API | the material can't leave the cluster, there is too much to pay for per page, or you need a model that won't change; then fine-tune **CHURRO-3B** on about 500 pages |
-| **Print** | CHURRO-3B or a frontier model with 3 examples | you want the spelling as printed: untrained models modernise it. 179 pages of 1834 Icelandic Fraktur cut errors 13-fold, to under 1% |
+| **Print** | CHURRO-3B or a frontier model with 3 examples | you want the spelling as printed: untrained models modernize it. 179 pages of 1834 Icelandic Fraktur cut errors 13-fold, to under 1% |
 | **Lines** already segmented in eScriptorium or Transkribus | fine-tuning on lines | 1,000 lines (about 35 pages) gets a model level with the best frontier model on medieval French |
 
 ## Step by step
@@ -29,7 +29,7 @@ This page sums up what our experiments found. The numbers behind each step are i
    does not.
 4. **If a model is already good enough and you may use it, stop there.** On Dutch archival
    handwriting, GPT-6.2 with no examples (median CER 0.08) beat everything we trained
-   (0.13 after 500 pages).
+   (0.12, CHURRO-3B after all 844 pages).
 5. **Otherwise, fine-tune, and plan for enough data.**
    - Conventions are learned fast: 423 lines (8 pages) were enough on Old Norse.
      Train 6–10 epochs on fewer than ~500 lines.
