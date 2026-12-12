@@ -33,7 +33,7 @@ def go_offline() -> None:
 
 
 # LoRA target presets: regexes that work across Qwen2.5-VL, Qwen3-VL, Qwen3.5+/Qwen4 (incl. linear-attention
-# and MoE shared-expert layers). Use one in a config as `lora: {target_modules: preset:language+vision_mlp}`.
+# and MoE shared-expert layers). Use one in a config as `lora: {target_modules: preset:language+vision}` (the default in configs/).
 # - language:   every attention / linear-attention / MLP projection of the language model
 # - vision_mlp: the MLP layers of the vision tower (all the old q/k/v/o/gate/up/down list reached there)
 # - vision:     attention + MLP of the vision tower

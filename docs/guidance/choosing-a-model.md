@@ -51,7 +51,7 @@ lines the API models were given. k=3 rows for pages: 30 pages.
 **Recommendations** (summed up with the case studies in the [decision guide](decide.md)):
 
 1. **Default to Qwen3-VL-8B** for fine-tuning. The example configs use it,
-   with `target_modules: preset:language+vision_mlp`.
+   with `target_modules: preset:language+vision`.
 2. **Try a specialist first.** If CHURRO-DS covers your material, start with
    CHURRO-3B ([Route C](../walkthrough.md#route-c-both-measured-on-your-own-pages) of the walkthrough).
    On Dutch archival handwriting, CHURRO-3B fine-tuned on 500 pages was the best model we

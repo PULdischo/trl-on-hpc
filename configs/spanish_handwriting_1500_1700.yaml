@@ -38,7 +38,7 @@ lora:
   r: 16
   alpha: 32
   dropout: 0.05
-  target_modules: preset:language+vision_mlp  # language model + vision-tower MLPs (common.LORA_PRESETS)
+  target_modules: preset:language+vision  # language model + whole vision tower (common.LORA_PRESETS)
 training:
   output_dir: outputs/spanish_handwriting_1500_1700
   num_train_epochs: 1

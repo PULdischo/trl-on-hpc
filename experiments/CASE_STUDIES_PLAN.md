@@ -855,3 +855,14 @@ V2 (seed 1): Dutch 0.496 → 0.251 (loops 4 → 0), en_print 0.616 → 0.634, is
 es_handwriting 0.678 → 0.848 (loops 20 → 27; non-looping pages equal). es_handwriting is
 outside the earlier seed range (0.63–0.70), so the rule is not met yet: D and F seeds 2–3
 submitted for es_handwriting (`vision_default.py`, SEEDED). Default unchanged until then.
+**es_handwriting seeds 2–3 (2026-12-12):** D 0.772, 0.713; F 0.790, 0.680 (loops D 22, 21;
+F 22, 18). D mean 0.721 (0.678–0.772), F 0.773 (0.680–0.848): within seed spread. Rule met:
+**default changed to `preset:language+vision`** in configs/*.yaml and find_data.py.
+Experiment configs keep what they ran with.
+**V3/V4 submitted 2026-12-12** (`vision_default.py lines submit`, 12 jobs, train + predict):
+CREMMA control cell of case_c.py, D vs F, seeds 1–2; V3 = 8B at 250 and 10,000 lines,
+V4 = Qwen2.5-VL-3B at 2,500 lines (presets: 348 vs 412 layers). 8B at 2,500 lines is V1.
+Collect with `vision_default.py lines collect` → `experiments/vision_default_lines_results.csv`.
+**V3/V4 results (2026-12-12):** D vs F CER, seeds 1, 2. 8B n250: 0.215, 0.241 vs 0.209, 0.222.
+8B n10000: 0.063, 0.065 vs 0.061, 0.059. Qwen2.5-VL-3B n2500: 0.096, 0.098 vs 0.092, 0.095.
+F ≤ D in all 6 pairs; cost equal (time within 4%, same peak memory). The new default stands.

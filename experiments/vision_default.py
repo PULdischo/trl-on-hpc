@@ -8,6 +8,12 @@ original runs' predictions. Line-level V1 lives in case_c.py (arms D and VL, see
     python experiments/vision_default.py submit [--dry-run]
     python experiments/vision_default.py collect
 
+V3 and V4 (lines, the CREMMA cell of case_c.py, 2 seeds per arm):
+    V3: Qwen3-VL-8B with 250 and 10,000 training lines   (names cremma_n250_D_s1, ...)
+    V4: Qwen2.5-VL-3B with 2,500 training lines          (names cremma_q25vl3b_D_s1, ...)
+
+    python experiments/vision_default.py lines configs|submit|collect [--dry-run]
+
 Seeds 2 and 3 (both arms) for sets listed in SEEDED, where one seed was not enough:
 a different training subset (subset_seed) and training seed. Names get _s2 / _s3.
 """
@@ -100,6 +106,72 @@ def submit(dry_run: bool = typer.Option(False)):
         else:
             r = subprocess.run(["sbatch", "--parsable", *args], cwd=ROOT, capture_output=True, text=True, check=True)
             print(f"  {job}: {r.stdout.strip()}")
+
+
+# ---- V3 / V4: lines -------------------------------------------------------------------------
+LINE_RUNS = {  # name: (model, training lines, seconds per line per epoch, as measured on CREMMA)
+    "cremma_n250": ("Qwen/Qwen3-VL-8B-Instruct", 250, 0.17),
+    "cremma_n10000": ("Qwen/Qwen3-VL-8B-Instruct", 10000, 0.17),
+    "cremma_q25vl3b": ("Qwen/Qwen2.5-VL-3B-Instruct", 2500, 0.12),
+}
+LINE_SEEDS = (1, 2)
+
+
+def _line_cfg(name: str, arm: str, seed: int) -> dict:
+    from case_c import make  # same data, split, test set and hyperparameters as Case C's control cell
+
+    model, lines, _ = LINE_RUNS[name]
+    cfg = make("control", {"D": "D", "F": "VL"}[arm], seed=seed)
+    cfg["model"]["name"] = model
+    if "Qwen3" not in model:
+        cfg["model"].pop("chat_template_kwargs", None)
+    cfg["data"]["max_train_samples"] = lines
+    cfg["training"]["output_dir"] = f"experiments/runs/{NAME}/{run(name, arm, seed)}"
+    return cfg
+
+
+@app.command()
+def lines(action: str = typer.Argument(..., help="configs, submit or collect"), dry_run: bool = typer.Option(False)):
+    sys.path.insert(0, str(EXP))
+    todo = [(n, a, sd) for n in LINE_RUNS for a in ARMS for sd in LINE_SEEDS]
+    if action == "configs":
+        for n, a, sd in todo:
+            p = cfg_path(n, a, sd)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(f"# Experiment V3/V4: CREMMA lines, {LINE_RUNS[n][0]}, {LINE_RUNS[n][1]} lines, arm {a}, seed {sd}\n"
+                         + yaml.safe_dump(_line_cfg(n, a, sd), sort_keys=False, allow_unicode=True))
+        print(f"Wrote {len(todo)} configs")
+    elif action == "submit":
+        queued = set(subprocess.run(["squeue", "--me", "-h", "-o", "%j"], capture_output=True, text=True).stdout.split())
+        for n, a, sd in todo:
+            out, job = pred_path(n, a, sd), f"vd-{run(n, a, sd)}"
+            if out.with_suffix(".summary.json").exists() or job in queued:
+                continue
+            out.parent.mkdir(parents=True, exist_ok=True)
+            m = int((LINE_RUNS[n][1] * 3 * LINE_RUNS[n][2] / 60 + 15) * 1.5) + 15
+            args = ["--constraint=gpu80", f"--job-name={job}", "--gres=gpu:1", f"--time={m // 60:02d}:{m % 60:02d}:00",
+                    "experiments/train_predict.slurm", str(cfg_path(n, a, sd).relative_to(ROOT)),
+                    f"experiments/runs/{NAME}/{run(n, a, sd)}/final", "32",
+                    str(cfg_path(n, a, sd).relative_to(ROOT)), str(out.relative_to(ROOT))]
+            if dry_run:
+                print("  sbatch " + " ".join(args))
+            else:
+                r = subprocess.run(["sbatch", "--parsable", *args], cwd=ROOT, capture_output=True, text=True, check=True)
+                print(f"  {job}: {r.stdout.strip()}")
+    elif action == "collect":
+        rows = []
+        for n, a, sd in todo:
+            sc = _score(pred_path(n, a, sd))
+            if sc:
+                rows.append({"run": n, "arm": a, "seed": sd} | sc)
+        out = EXP / f"{NAME}_lines_results.csv"
+        with out.open("w", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=list(rows[0]))
+            w.writeheader()
+            w.writerows(rows)
+        print(f"Wrote {out}")
+        for r in rows:
+            print(f"  {r['run']:16} {r['arm']} s{r['seed']}  lines {r['pages']:4}  CER {r['cer']:.3f}  median {r['median_cer']:.3f}")
 
 
 def _score(f: Path) -> dict | None:

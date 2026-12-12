@@ -24,14 +24,15 @@ LoRA targets (`lora.target_modules`):
 | Both | `preset:language+vision` | 360 |
 | Both + projector | `preset:language+vision+merger` | 368 |
 
-The repo's default, `preset:language+vision_mlp`, adapts the language model and only the
-MLP layers of the vision tower (306 layers).
+The repo's earlier default, `preset:language+vision_mlp`, adapts the language model and only
+the MLP layers of the vision tower (306 layers). After the tests below, the example configs
+now use `preset:language+vision`.
 
 ## Results
 
 Character error rate on held-out lines (3 epochs, LoRA r=16, learning rate 1e-4):
 
-| Cell | Untrained | Vision tower only | Language model only | Both | Both + projector | Repo default |
+| Cell | Untrained | Vision tower only | Language model only | Both | Both + projector | Earlier default |
 |---|---|---|---|---|---|---|
 | Medieval French | 0.280 | 0.125 | 0.191 | **0.091** | **0.091** | 0.099 |
 | Old Norse | 0.425 | 0.161 | 0.212 | **0.116** | 0.123 | 0.122 |
@@ -61,8 +62,8 @@ Character error rate on held-out lines (3 epochs, LoRA r=16, learning rate 1e-4)
 
 ## Should the default train the whole vision tower?
 
-The repo's default trains the language model and only the MLP layers of the vision tower
-(`preset:language+vision_mlp`). The table above suggests training the whole tower
+The repo's default used to train the language model and only the MLP layers of the vision
+tower (`preset:language+vision_mlp`). The table above suggests training the whole tower
 (`preset:language+vision`) is a little better. One run per setting can't show a difference
 this small, so we repeated both with two more seeds (a different 2,500-line sample and
 training order) and fixed the rule for changing the default before seeing the results:
@@ -71,7 +72,7 @@ change it only if the whole tower wins by more than the spread between seeds on 
 
 **Lines: mean of 3 seeds (range)**
 
-| Cell | Default (vision MLP) | Whole vision tower | Clear difference? |
+| Cell | Vision MLP only (earlier default) | Whole vision tower | Clear difference? |
 |---|---|---|---|
 | Medieval French | 0.102 (0.097–0.109) | 0.095 (0.091–0.097) | no: the ranges touch |
 | Old Norse | 0.121 (0.119–0.123) | 0.115 (0.113–0.117) | yes |
@@ -83,23 +84,39 @@ The whole tower was better on every set, by 3–8%, and clearly so on three of f
 costs almost nothing: 6% more trainable parameters (51 M instead of 48 M), the same training
 time within a few percent, and at most about 1 GB more GPU memory.
 
-**Pages: one seed per setting**
+**Pages** (one seed, except Spanish handwriting: 3 seeds, listed in order)
 
-| Page set | Default: CER (median) | Whole tower: CER (median) | Pages that ran away (default → whole tower) |
+| Page set | Vision MLP only: CER (median) | Whole tower: CER (median) | Pages that ran away |
 |---|---|---|---|
 | Dutch archives, 500 pages | 0.496 (0.180) | 0.251 (0.175) | 4 → 0 |
 | English print, 50 pages | 0.616 (0.020) | 0.634 (0.020) | 8 → 10 |
 | Icelandic print, 179 pages | 0.008 | 0.007 | none |
-| Spanish handwriting, 100 pages | 0.678 (0.325) | 0.848 (0.520) | 20 → 27 |
+| Spanish handwriting, 100 pages | 0.678, 0.772, 0.713 (0.33, 0.34, 0.33) | 0.848, 0.790, 0.680 (0.52, 0.34, 0.32) | 20, 22, 21 → 27, 22, 18 |
 
 On pages, the differences come from pages where the model starts repeating itself and
-does not stop. Leaving those pages out, the two settings read the same (Spanish
-handwriting median 0.268 vs 0.276; Dutch 0.167 vs 0.173). Whether the Spanish result is
-real or one unlucky run is being checked with two more seeds of each setting.
+does not stop, and how many do so varies from run to run. The first Spanish run with the
+whole tower looked clearly worse; the next two were the same as the earlier default, and
+the spread between seeds (0.68 to 0.77 for the earlier default alone) is larger than the
+difference between the settings. Leaving out the runaway pages, the two settings read
+the same.
 
-**Until then:** the default stays `language+vision_mlp`. If your material is line-level
-and in an unfamiliar script, `target_modules: preset:language+vision` is a safe choice that
-gave slightly lower error rates in every test here.
+**Other data sizes and another model** (medieval French lines, 2 seeds each, listed in order)
+
+| Model, training lines | Vision MLP only | Whole tower |
+|---|---|---|
+| Qwen3-VL-8B, 250 | 0.215, 0.241 | 0.209, 0.222 |
+| Qwen3-VL-8B, 2,500 (from the table above, 3 seeds) | 0.099, 0.109, 0.097 | 0.091, 0.096, 0.097 |
+| Qwen3-VL-8B, 10,000 | 0.063, 0.065 | 0.061, 0.059 |
+| Qwen2.5-VL-3B, 2,500 | 0.096, 0.098 | 0.092, 0.095 |
+
+The whole tower was as good or better in every pair, with little data, with a lot, and on
+an older, smaller model; the gain stays small (2–6%). It cost the same training time
+within 4% and no extra GPU memory in these runs.
+
+**Verdict: the example configs now train the whole vision tower** (`target_modules:
+preset:language+vision`). It was better on every line set, clearly so on three of four,
+and no worse on pages, for almost no extra cost. If you trained with the earlier default,
+there is no need to retrain: the difference is a few percent.
 
 The runner is
 [`experiments/case_c.py`](https://github.com/PULdischo/trl-on-hpc/blob/main/experiments/case_c.py);

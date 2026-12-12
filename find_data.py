@@ -232,7 +232,7 @@ def write_config(path: Path, groups, hits, model: str, description: str):
             "max_eval_samples": 100,
         },
         "lora": {"r": 16, "alpha": 32, "dropout": 0.05,
-                 "target_modules": "preset:language+vision_mlp"},
+                 "target_modules": "preset:language+vision"},
         "training": {"output_dir": f"outputs/{path.stem}", "num_train_epochs": 1,
                      "per_device_train_batch_size": 1, "per_device_eval_batch_size": 1,
                      "gradient_accumulation_steps": 16, "learning_rate": 5.0e-5, "lr_scheduler_type": "cosine",
