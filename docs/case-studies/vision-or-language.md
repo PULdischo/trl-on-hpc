@@ -1,3 +1,7 @@
+---
+use_cases: [M1, M4]
+---
+
 # Unfamiliar script or unfamiliar language: which part of the model to train?
 
 A vision-language model has two main parts: a **vision tower** that turns the image into

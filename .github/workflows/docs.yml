@@ -8,11 +8,13 @@ on:
     paths:
       - docs/**
       - mkdocs.yml
+      - scripts/check_use_cases.py
       - .github/workflows/docs.yml
   pull_request:
     paths:
       - docs/**
       - mkdocs.yml
+      - scripts/check_use_cases.py
       - .github/workflows/docs.yml
   workflow_dispatch:
 
@@ -34,6 +36,7 @@ jobs:
           cache: pip
           cache-dependency-path: docs/requirements.txt
       - run: pip install -r docs/requirements.txt
+      - run: python scripts/check_use_cases.py --check   # every use case is covered or planned
       - run: zensical build --strict
       - uses: actions/upload-pages-artifact@v5
         with:

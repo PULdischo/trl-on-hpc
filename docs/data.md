@@ -1,3 +1,7 @@
+---
+use_cases: [M1, N3, N4, N5]
+---
+
 # Data formats and options
 
 This page is the reference for every kind of training data this repository reads,

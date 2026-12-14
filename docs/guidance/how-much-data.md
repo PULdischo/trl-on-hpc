@@ -1,3 +1,7 @@
+---
+use_cases: [M1, M2, M7]
+---
+
 # How much data and time
 
 How many transcribed pages does fine-tuning need, how long does it take, and how much

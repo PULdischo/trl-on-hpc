@@ -1,3 +1,7 @@
+---
+use_cases: [M1, M9, N4]
+---
+
 # Old Norse manuscripts from 8 transcribed pages
 
 Can a few transcribed pages teach a model a script and a set of conventions it has never

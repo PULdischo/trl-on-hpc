@@ -48,6 +48,8 @@ experience: the [walkthrough](walkthrough.md) explains each step.
 
 ## Where to start
 
+- **Not sure where your project fits?** [Find your use case](use-cases.md): pick the row
+  that looks like your material and follow its links.
 - **New here?** [Get started](getting-started.md): connect to the cluster, set up once,
   and run a 10-minute test. Then follow the [walkthrough](walkthrough.md), which trains a
   transcription model from an eScriptorium export, from CHURRO-DS, or from both.

@@ -1,0 +1,11 @@
+# Printed Arabic book pages: Misraj-DocOCR (Hugging Face, Apache-2.0), scanned and digital book pages.
+# data/misraj_books/: the 227 pages without tables, pictures or watermarks and with >= 500 characters,
+# Markdown stripped to plain text; 100 test pages and 127 training pages, chosen at random (seed 1).
+model:
+  name: Qwen/Qwen3-VL-8B-Instruct
+  quantization: none
+data:
+  source: folder
+  path: data/misraj_books
+  prompt: Transcribe all the text on this page of an Arabic book, line by line, exactly as printed.
+  max_image_size: 1536

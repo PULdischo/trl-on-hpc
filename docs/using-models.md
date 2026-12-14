@@ -1,3 +1,7 @@
+---
+use_cases: [N5]
+---
+
 # Use the fine-tuned model
 
 Training leaves you with an *adapter* in `outputs/<run>/final`: the small set of weights
@@ -139,8 +143,11 @@ path only. If your data is sensitive, check those paths before you publish the a
 
 ## Next steps
 
-- Transcribing a whole collection? Check a sample of the output by hand, and use
-  `--verify` to find the pages most worth checking.
+- Transcribing a whole collection? See [Transcribe a whole collection](whole-collection.md)
+  to split the work over a job array, and use `--verify` to find the pages most worth
+  checking.
+- Working in eScriptorium? See [Correct in eScriptorium and train again](escriptorium.md).
+- Before you share a model, read [Rights, privacy and publishing](guidance/rights.md).
 - Using the model on a different archive or hand? Score it there first: in our
   [Dutch case study](case-studies/dutch-archives.md#does-a-model-trained-on-one-archive-read-another),
   a model fine-tuned on one archive read another worse than the untrained model.

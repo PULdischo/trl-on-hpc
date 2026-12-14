@@ -1,3 +1,7 @@
+---
+use_cases: [M4, M5, M8]
+---
+
 # Which languages have enough data?
 
 Before you transcribe your own pages, check whether someone has already published
@@ -50,6 +54,17 @@ for Old Norse, Bifrost and OICEN-HTR on Zenodo (see the [Old Norse case study](.
 for printed Icelandic, transcribed 19th-century books on GitHub (see
 [Icelandic in Fraktur](../case-studies/icelandic-print.md)). Searching Zenodo and GitHub
 for "ground truth" and your language is worth a try.
+
+How much a language's or script's data helps depends on the script. In our
+[Arabic, Syriac and Chinese case study](../case-studies/non-latin-scripts.md), Qwen3-VL-8B
+could read none of the three untrained; 400 columns of Syriac made it usable, while for
+Arabic manuscripts CHURRO-3B, trained on CHURRO-DS, stayed ahead of 500 pages of training.
+
+A language written in another language's script is harder still: the big models read
+the script as the language it usually writes. On Aljamiado, Spanish in Arabic script,
+the frontier models "corrected" lines toward standard Arabic and got about 4
+characters in 10 wrong. 1,000 transcribed lines brought a fine-tuned model to 1 in 10
+([Aljamiado case study](../case-studies/aljamiado.md)).
 
 ## Next steps
 

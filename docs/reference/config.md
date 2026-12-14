@@ -111,6 +111,22 @@ so any Hugging Face `TrainingArguments` option works here: `output_dir`,
   (see [Check transcriptions without ground truth](../using-models.md#loops-and-cut-offs)).
 - `generate`: generation settings for every answer.
 - `quantization`: a different quantization for prediction than for training.
+- `unicode_normalize`: `NFC`, `NFD`, `NFKC` or `NFKD`. Before scoring, convert the prediction and the
+  reference to this Unicode form, so that a letter with an accent counts as the same whether it is
+  stored as one character or as a letter plus a combining mark. Use `NFC` for transcriptions with
+  diacritics, vowel points or stacked marks, unless the difference between the two forms matters
+  to your transcription rules.
+
+## `api_allowed`
+
+Set `api_allowed: false` for data that must not leave the cluster: unpublished material, images
+under restrictive terms, or anything with personal information. `api_predict.py` then refuses
+the config before it sends anything.
+
+`api_predict.py` also refuses data in a folder that contains a file named `NO_API` (or below
+such a folder). Put one in each folder of material that must stay local; it then protects every
+config that reads it. `api_allowed: true` in a config lifts that block, once you have checked
+that you may send the images to the API provider.
 
 ## `verify`
 

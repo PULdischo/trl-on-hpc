@@ -1,0 +1,121 @@
+"""Count plausible-word substitutions with misnomer (https://github.com/apjanco/misnomer).
+
+CER counts every wrong character the same. A model that writes "house" for "horse"
+makes a different kind of error from one that writes "hcrse": the first reads well and
+is easy to miss when checking. misnomer aligns prediction and reference word by word
+and labels each substitution SEMANTIC (close in meaning, likely to pass review) or
+OBVIOUS, using a small language model and a sentence embedder.
+
+Run on a GPU node (sbatch experiments/semantic_errors.slurm FILE...), not a login node.
+
+    python experiments/semantic_errors.py experiments/predictions/api/en_cursive/*__k0.jsonl
+    python experiments/semantic_errors.py --multilingual --dictionary fr FILE...
+
+Writes <file>.misnomer.json next to each prediction file, with totals and the
+substitutions it labelled SEMANTIC, and prints one line per file.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+import time
+from pathlib import Path
+
+import typer
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # churro.py lives in the repo root
+
+app = typer.Typer(add_completion=False)
+
+
+def _flat(s: str | None) -> str:
+    # misnomer aligns words; page answers differ from references mostly in line breaks
+    return re.sub(r"\s+", " ", s or "").strip()
+
+
+def _key(w: str) -> str:
+    return re.sub(r"[\W_]", "", w).casefold()
+
+
+def _clear(word_scores: list) -> list[bool]:
+    """Which SEMANTIC labels are clear word-for-word misreadings.
+
+    Drops case or punctuation variants (a.m / AM), single letters, and substitutions
+    inside a run of 3 or more: there the alignment has lost track, usually because
+    the page was read in a different order, and the word pairs are not misreadings.
+    """
+    subs = [w.alignment_type == "SUBSTITUTION" for w in word_scores]
+    in_run = [False] * len(subs)
+    i = 0
+    while i < len(subs):
+        j = i
+        while j < len(subs) and subs[j]:
+            j += 1
+        if j - i >= 3:
+            in_run[i:j] = [True] * (j - i)
+        i = max(j, i + 1)
+    return [w.error_type == "SEMANTIC" and not in_run[k] and _key(w.predicted_word) != _key(w.ground_truth_word)
+            and min(len(_key(w.predicted_word)), len(_key(w.ground_truth_word))) >= 2
+            for k, w in enumerate(word_scores)]  # fmt: skip
+
+
+@app.command()
+def main(
+    files: list[Path] = typer.Argument(..., help="Prediction .jsonl files (predict.py or api_predict.py)"),
+    multilingual: bool = typer.Option(False, help="Multilingual embedder, for languages other than English"),
+    dictionary: str = typer.Option("en", help="pyspellchecker language for the garble gate (en, fr, ar, ...)"),
+    limit: int = typer.Option(0, help="Score only the first N items of each file (0 = all)"),
+    same_as: Path = typer.Option(None, help="Score only the items (by index) in this .jsonl, e.g. an API sample"),
+    device: str = typer.Option("cuda"),
+):
+    import misnomer
+    from churro import to_text  # CHURRO-3B answers in XML
+
+    cfg = misnomer.ScorerConfig(device=device, use_multilingual_embedder=multilingual, dictionary_lang=dictionary)
+    for path in files:
+        recs = [r for r in map(json.loads, path.open()) if not r.get("error")]
+        if same_as:
+            keep = {json.loads(line)["index"] for line in same_as.open()}
+            recs = [r for r in recs if r["index"] in keep]
+        if limit:
+            recs = recs[:limit]
+        totals = {"items": 0, "ref_words": 0, "semantic": 0, "obvious": 0, "numeric": 0, "normalization": 0,
+                  "archaizing": 0, "garble": 0, "segmentation": 0, "refusals": 0, "semantic_clear": 0,
+                  "skipped_runaway": 0}  # fmt: skip
+        examples, t0 = [], time.time()
+        for r in recs:
+            pred, ref = _flat(to_text(r.get("prediction") or "")), _flat(r["reference"])
+            if not ref:
+                continue
+            if len(pred) > 2 * len(ref):  # a repetition loop: nothing to align, and it can exhaust memory
+                totals["skipped_runaway"] += 1
+                continue
+            rep = misnomer.score(pred, ref, config=cfg)
+            totals["items"] += 1
+            totals["ref_words"] += len(ref.split())
+            totals["semantic"] += rep.semantic_error_count
+            totals["obvious"] += rep.obvious_error_count
+            for k in ("numeric", "normalization", "archaizing", "garble", "segmentation"):
+                totals[k] += getattr(rep, f"{k}_count", 0) or 0
+            totals["refusals"] += bool(rep.is_refusal)
+            clear = _clear(rep.word_scores)
+            totals["semantic_clear"] += sum(clear)
+            examples += [{"index": r["index"], "predicted": w.predicted_word, "reference": w.ground_truth_word,
+                          "score": round(w.composite_score, 3), "clear": c}
+                         for w, c in zip(rep.word_scores, clear) if w.error_type == "SEMANTIC"]  # fmt: skip
+        per_k = {k: round(1000 * totals[k] / max(totals["ref_words"], 1), 2) for k in ("semantic", "semantic_clear", "obvious")}
+        out = path.with_suffix(".misnomer.json")
+        out.write_text(json.dumps({"file": str(path), "scorer": "misnomer " + cfg.scorer_version,
+                                   "multilingual": multilingual, "dictionary": dictionary,
+                                   "same_as": str(same_as) if same_as else None, **totals,
+                                   "per_1000_words": per_k, "semantic_substitutions": examples},
+                                  ensure_ascii=False, indent=1))  # fmt: skip
+        print(f"{path.parent.name}/{path.stem:40s} items {totals['items']:5d} (runaway {totals['skipped_runaway']})  semantic {totals['semantic']:5d} "
+              f"({per_k['semantic']:.1f}/1000 words; clear {totals['semantic_clear']}, {per_k['semantic_clear']:.1f})  obvious {totals['obvious']:5d} ({per_k['obvious']:.1f}/1000)  "
+              f"{time.time() - t0:.0f}s", flush=True)  # fmt: skip
+
+
+if __name__ == "__main__":
+    app()

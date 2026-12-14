@@ -1,0 +1,13 @@
+# French newspapers 18th-early 20th c. (BnF), NewsEye / READ OCR set with corrected text, zenodo 4293602 (CC BY 4.0).
+# split/test: the 8 official validation pages and every 10th training page (21); split/train: the other 114.
+model:
+  name: Qwen/Qwen3-VL-8B-Instruct
+  quantization: none
+data:
+  source: xml
+  path: data/newseye_fr_ocr/split
+  unit: page
+  min_chars: 2
+  prompt: Transcribe all the text on this newspaper page, line by line. Keep the original spelling.
+  char_map: {"\u00e2\u0080\u0094": "\u2014", "\u00e2\u0080\u00a2": "\u2022", "\u00e2\u0096\u00a0": "\u25a0", "\u00e2\u0080\u009e": "\u201e", "\u00e2\u0084\u00a2": "\u2122", "\u00e2\u0082\u00ac": "\u20ac", "\u00e2\u0080\u0093": "\u2013", "\u00e2\u0080\u0099": "\u2019", "\u00e2\u0080\u009c": "\u201c", "\u00e2\u0080\u009d": "\u201d", "\u00e2\u0080\u0098": "\u2018", "\u00e2\u0080\u00a6": "\u2026"}   # 12 source files are double-encoded (UTF-8 read as Latin-1)
+  max_image_size: 2560   # the page is dense: give it more pixels than usual

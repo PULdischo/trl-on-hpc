@@ -67,23 +67,34 @@ extra:
 nav:
 - Home:
   - index.md
+  - use-cases.md
   - why-trl.md
 - Guide:
   - getting-started.md
+  - preparing-images.md
   - walkthrough.md
   - data.md
   - using-models.md
+  - escriptorium.md
+  - whole-collection.md
 - Guidance:
   - guidance/decide.md
   - guidance/how-much-data.md
   - guidance/choosing-a-model.md
   - guidance/languages.md
+  - guidance/conventions.md
+  - guidance/rights.md
 - Case studies:
   - case-studies/index.md
   - case-studies/old-norse.md
   - case-studies/dutch-archives.md
   - case-studies/icelandic-print.md
   - case-studies/vision-or-language.md
+  - case-studies/non-latin-scripts.md
+  - case-studies/newspapers.md
+  - case-studies/aljamiado.md
+  - case-studies/english-cursive.md
+  - case-studies/arabic-print.md
 - Reference:
   - reference/config.md
   - reference/troubleshooting.md

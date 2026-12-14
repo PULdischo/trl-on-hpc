@@ -1,3 +1,7 @@
+---
+use_cases: [N4]
+---
+
 # Icelandic in Fraktur: a printed book from 1834
 
 Print is usually where general models need least help. Does that hold for a small

@@ -1,3 +1,7 @@
+---
+use_cases: [M2, M7, N5, N6]
+---
+
 # Which model? Bigger open models and frontier APIs
 
 Is a bigger open model worth the extra GPU time? Does a commercial model, such as Claude,
@@ -107,9 +111,11 @@ python api_predict.py run configs/my_pages.yaml --model ... --redo-capped --max-
 ```
 
 /// warning | Only send material you may share
-Check the material's rights and the Sandbox's data terms before sending anything to an
-API. Datasets marked "research use only", such as CHURRO-DS, and images without a
-published license should stay on the cluster.
+The Princeton AI Sandbox is an enterprise account, and research datasets such as CHURRO-DS
+can be scored through it. Check your own material's terms first: archive or donor
+agreements, embargoes and personal data may rule out any outside service. Images whose
+reuse terms are unknown are safer kept on the cluster. See
+[Rights, privacy and publishing](rights.md).
 ///
 
 Our run (about 1,700 requests, 4.2M input and

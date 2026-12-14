@@ -1,0 +1,11 @@
+# Aljamiado (Ibero-Romance in Arabic script), 1400-1610: IRHAS, zenodo 21824878 (CC BY-NC-SA 4.0).
+# split/test: the dataset's Fold_5 (4 manuscripts never trained on); split/train: the other 18 extracts.
+model:
+  name: Qwen/Qwen3-VL-8B-Instruct
+  quantization: none
+data:
+  source: xml
+  path: data/irhas/split
+  unit: line
+  min_chars: 2
+  prompt: Transcribe this line of Aljamiado (Spanish written in Arabic script) exactly as written, in Arabic script.

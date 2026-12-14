@@ -1,0 +1,33 @@
+# Written by experiments/pilots.py (M6); edit the script, not this file.
+model:
+  name: stanford-oval/churro-3B
+  quantization: none
+data:
+  source: folder
+  path: data/misraj_books
+  prompt: ''
+  max_image_size: 1536
+  subset_seed: 1
+  system_prompt: Transcribe the entirety of this historical document to XML format.
+  churro_output: xml
+predict:
+  max_new_tokens: 8192
+  quantization: none
+  unicode_normalize: NFC
+training:
+  output_dir: experiments/runs/pilots/ar_print__churro3b
+  num_train_epochs: 3
+  learning_rate: 0.0001
+  lr_scheduler_type: cosine
+  warmup_steps: 0.05
+  logging_steps: 5
+  save_strategy: 'no'
+  dataloader_num_workers: 4
+  per_device_train_batch_size: 1
+  gradient_accumulation_steps: 8
+  seed: 1
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: preset:language+vision

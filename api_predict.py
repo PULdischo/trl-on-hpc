@@ -111,6 +111,29 @@ def call(client, model: str, messages: list[dict], max_tokens: int, tries: int =
     raise AssertionError
 
 
+def _data_folders(data_cfg: dict) -> list[Path]:
+    blocks = [data_cfg, *(data_cfg.get("sources") or [])]
+    return [Path(b[k]) for b in blocks for k in ("path", "image_path") if b.get(k)]
+
+
+def api_block_reason(cfg: dict) -> str | None:
+    """Why this config's images must not be sent to an outside API, or None if they may be.
+
+    Blocked: `api_allowed: false` in the config, or a file named NO_API in any data folder (or a
+    folder above it). `api_allowed: true` overrides a NO_API file, once you have checked the
+    rights yourself."""
+    allowed = cfg.get("api_allowed")
+    if allowed is False:
+        return "the config says api_allowed: false"
+    if allowed is True:
+        return None
+    for folder in _data_folders(cfg["data"]):
+        for d in [folder.resolve(), *folder.resolve().parents]:
+            if (d / "NO_API").exists():
+                return f"{d / 'NO_API'} marks this data as not for outside APIs"
+    return None
+
+
 def _sample(n: int, limit: int | None, seed: int = 0) -> list[int]:
     idx = list(range(n))
     if limit and limit < n:
@@ -171,6 +194,11 @@ def run(
     redo_capped: bool = typer.Option(False, help="Send again the items that hit the token limit or came back empty"),
 ):
     go_offline()
+    blocked = {c: r for c in configs if (r := api_block_reason(load_config(c)))}
+    if blocked:  # check every config before sending anything
+        for c, r in blocked.items():
+            print(f"Not sending {c} to an API: {r}.")
+        raise typer.Exit(1)
     from portkey_ai import Portkey
 
     client = Portkey(api_key=_key())

@@ -1,0 +1,41 @@
+# Written by experiments/pilots.py (M4); edit the script, not this file.
+model:
+  name: Qwen/Qwen3-VL-8B-Instruct
+  quantization: none
+  chat_template_kwargs:
+    enable_thinking: false
+data:
+  source: xml
+  path: data/syriac_smm36/pages_split
+  unit: region
+  include_types:
+  - MainZone
+  min_chars: 2
+  prompt: Transcribe all the text in this column of a Syriac manuscript, line by line.
+    Keep the original spelling.
+  max_image_size: 1536
+  subset_seed: 1
+  max_train_samples: 400
+predict:
+  max_new_tokens: 2048
+  quantization: none
+  unicode_normalize: NFC
+  retry_loops:
+    no_repeat_ngram_size: 12
+training:
+  output_dir: experiments/runs/pilots/syr_columns__n400
+  num_train_epochs: 3
+  learning_rate: 0.0001
+  lr_scheduler_type: cosine
+  warmup_steps: 0.05
+  logging_steps: 5
+  save_strategy: 'no'
+  dataloader_num_workers: 4
+  per_device_train_batch_size: 1
+  gradient_accumulation_steps: 8
+  seed: 1
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: preset:language+vision

@@ -33,6 +33,7 @@ class Line:
     bbox: tuple[int, int, int, int] | None  # x0, y0, x1, y1 in page pixels
     type: str | None = None
     polygon: list[float] | None = None  # outline of the line: x0, y0, x1, y1, ...
+    el: object = field(default=None, repr=False, compare=False)  # its XML element, for set_line_text
 
 
 @dataclass
@@ -50,6 +51,7 @@ class Page:
     height: int | None
     regions: list[Region] = field(default_factory=list)
     image_path: Path | None = None  # filled in by xml_rows
+    tree: object = field(default=None, repr=False, compare=False)  # the parsed XML, for save_page
 
     @property
     def text(self) -> str:
@@ -156,7 +158,8 @@ def parse_alto(root, xml_path: Path) -> Page:
             shape = _children(tl, "Shape")
             polygon = _first(shape[0], "Polygon") if shape else None
             region.lines.append(Line(text=_alto_line_text(tl), bbox=_alto_bbox(tl), type=label(tl),
-                                     polygon=_points(polygon.get("POINTS")) if polygon is not None else None))
+                                     polygon=_points(polygon.get("POINTS")) if polygon is not None else None,
+                                     el=tl))
         page.regions.append(region)
     return page
 
@@ -199,7 +202,7 @@ def parse_page(root, xml_path: Path) -> Page:
             c = _children(tl, "Coords")
             points = c[0].get("points") if c else None
             region.lines.append(Line(text=text.strip(), bbox=_points_bbox(points), type=_page_type(tl),
-                                     polygon=_points(points)))
+                                     polygon=_points(points), el=tl))
         regions[tr.get("id")] = region
 
     # Follow the explicit reading order when there is one, else document order.
@@ -216,13 +219,54 @@ def parse_page(root, xml_path: Path) -> Page:
 
 def parse_xml(path: Path) -> Page | None:
     """Parse one ALTO or PAGE file. Returns None for other XML (e.g. a METS file)."""
-    root = ET.parse(path).getroot()
+    tree = ET.parse(path)
+    root = tree.getroot()
     kind = _local(root.tag)
-    if kind == "alto":
-        return parse_alto(root, path)
-    if kind == "PcGts":
-        return parse_page(root, path)
-    return None
+    page = parse_alto(root, path) if kind == "alto" else parse_page(root, path) if kind == "PcGts" else None
+    if page is not None:
+        page.tree = tree
+    return page
+
+
+# --------------------------------------------------------------------------- #
+# Writing transcriptions back (for import into eScriptorium or Transkribus)
+# --------------------------------------------------------------------------- #
+_PAGE_AFTER_TEXTEQUIV = ("TextStyle", "UserDefined", "Labels")  # PAGE schema: TextEquiv comes before these
+
+
+def set_line_text(line: Line, text: str) -> None:
+    """Replace a line's transcription in the parsed XML. IDs and coordinates are kept, so
+    eScriptorium and Transkribus match the text to their own lines on import."""
+    el = line.el
+    ns = el.tag[: el.tag.index("}") + 1] if el.tag.startswith("{") else ""
+    if _children(el, "Coords"):  # PAGE (an ALTO TextLine has its box in attributes instead)
+        for old in _children(el, "TextEquiv"):
+            el.remove(old)
+        equiv = ET.Element(f"{ns}TextEquiv")
+        ET.SubElement(equiv, f"{ns}Unicode").text = text
+        after = [i for i, c in enumerate(el) if _local(c.tag) in _PAGE_AFTER_TEXTEQUIV]
+        el.insert(after[0] if after else len(el), equiv)
+    else:  # ALTO: one String for the whole line, with the line's box
+        for old in [c for c in el if _local(c.tag) in ("String", "SP", "HYP")]:
+            el.remove(old)
+        string = ET.Element(f"{ns}String", {"CONTENT": text})
+        for k in ("HPOS", "VPOS", "WIDTH", "HEIGHT"):
+            if el.get(k) is not None:
+                string.set(k, el.get(k))
+        shape = [i for i, c in enumerate(el) if _local(c.tag) == "Shape"]
+        el.insert(shape[-1] + 1 if shape else 0, string)
+    line.text = text
+
+
+def save_page(page: Page, out: Path) -> None:
+    """Write the page's XML, with any set_line_text changes, to `out`."""
+    root = page.tree.getroot()
+    ET.register_namespace("xsi", "http://www.w3.org/2001/XMLSchema-instance")
+    ET.register_namespace("xlink", "http://www.w3.org/1999/xlink")
+    if root.tag.startswith("{"):  # keep the default namespace instead of writing ns0: prefixes
+        ET.register_namespace("", root.tag[1 : root.tag.index("}")])
+    out.parent.mkdir(parents=True, exist_ok=True)
+    page.tree.write(out, encoding="utf-8", xml_declaration=True)
 
 
 # --------------------------------------------------------------------------- #
@@ -309,6 +353,22 @@ def page_split(page: Page, root: Path) -> str | None:
     return _split_of(page.xml_path, root)
 
 
+def _row(page: Page, text: str, bbox, polygon, pad: int, mask: bool, size, ref: str) -> dict:
+    crop = None
+    if bbox is not None:
+        x0, y0, x1, y1 = bbox
+        crop = [max(0, x0 - pad), max(0, y0 - pad), x1 + pad, y1 + pad]
+    return {"image": str(page.image_path), "crop": crop, "polygon": polygon if mask else None,
+            "page_size": size, "response": text, "source": ref}  # fmt: skip
+
+
+def line_row(page: Page, line: Line, data_cfg: dict) -> dict:
+    """The model input for one line, cropped and masked exactly as in training (for predict.py --xml)."""
+    size = [page.width, page.height] if page.width and page.height else None
+    return _row(page, "", line.bbox, line.polygon, data_cfg.get("crop_padding", 8), data_cfg.get("mask_lines", True),
+                size, str(page.xml_path))  # fmt: skip
+
+
 def page_to_rows(page: Page, data_cfg: dict) -> list[dict]:
     """Turn one page into training rows (columns: image, crop, page_size, response, source)."""
     unit = data_cfg.get("unit", "page")
@@ -329,13 +389,7 @@ def page_to_rows(page: Page, data_cfg: dict) -> list[dict]:
     def row(text, bbox=None, polygon=None):
         for a, b in char_map.items():
             text = text.replace(a, b)
-        crop = None
-        if bbox is not None:
-            x0, y0, x1, y1 = bbox
-            crop = [max(0, x0 - pad), max(0, y0 - pad), x1 + pad, y1 + pad]
-        return {"image": str(page.image_path), "crop": crop, "polygon": polygon if mask else None,
-                "page_size": size, "response": text,
-                "source": ref}  # fmt: skip
+        return _row(page, text, bbox, polygon, pad, mask, size, ref)
 
     if unit == "page":
         text = Page(page.xml_path, None, None, None, regions).text

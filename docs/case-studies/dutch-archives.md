@@ -1,3 +1,7 @@
+---
+use_cases: [M2, N6]
+---
+
 # Dutch archives: whole pages from the States General
 
 Most archive projects have a few hundred transcribed pages and a collection of thousands
@@ -99,8 +103,8 @@ We tested the same models, without further training, on two other sets of Dutch 
 - **Koloniën:** 55 pages from the Ministry of Colonies (Nationaal Archief 2.10.01/02,
   [CC BY 4.0](https://zenodo.org/records/19549948)), 19th century: letters, but also
   invoices, forms and registers with stamps and marginal numbers.
-- **CHURRO-DS Dutch handwriting:** CHURRO's own 60 Dutch test pages (research use only, so
-  not sent to API models).
+- **CHURRO-DS Dutch handwriting:** CHURRO's own 60 Dutch test pages (not scored with the
+  frontier models).
 
 Page CER depends on the order in which a model reads the regions of a page: on a form,
 reading the stamp before the heading costs as much as misreading both. So we also report

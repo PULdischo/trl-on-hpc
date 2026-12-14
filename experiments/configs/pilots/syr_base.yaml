@@ -1,0 +1,13 @@
+# Syriac (Estrangelo) columns: MS Jerusalem St Mark's 36, zenodo 18157525 (CC BY 4.0).
+# pages_split/: the last 30 bifolio images (contiguous) for testing, the other 103 for training.
+model:
+  name: Qwen/Qwen3-VL-8B-Instruct
+  quantization: none
+data:
+  source: xml
+  path: data/syriac_smm36/pages_split
+  unit: region
+  include_types: [MainZone]
+  min_chars: 2
+  prompt: Transcribe all the text in this column of a Syriac manuscript, line by line. Keep the original spelling.
+  max_image_size: 1536

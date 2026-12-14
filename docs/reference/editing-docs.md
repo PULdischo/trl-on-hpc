@@ -21,6 +21,22 @@ then open <http://localhost:8000>.
 Link to another page with a relative path to its `.md` file (`[walkthrough](../walkthrough.md)`),
 and to code in the repository with a full GitHub link.
 
+## Use cases
+
+`docs/use-cases.yml` lists the kinds of project these docs are for. Each page names the use
+cases it covers at its top:
+
+```yaml
+---
+use_cases: [M2, N3]
+---
+```
+
+`python scripts/check_use_cases.py` fails if a use case has no guide page, or, for a kind of
+material, no case study, unless its status is `planned`. It also rewrites
+[Find your use case](../use-cases.md), so run it after changing either. The docs build runs it
+with `--check`.
+
 ## Writing style
 
 These pages follow a few rules adapted from the

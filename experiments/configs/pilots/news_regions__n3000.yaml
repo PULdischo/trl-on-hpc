@@ -1,0 +1,52 @@
+# Written by experiments/pilots.py (M7); edit the script, not this file.
+model:
+  name: Qwen/Qwen3-VL-8B-Instruct
+  quantization: none
+  chat_template_kwargs:
+    enable_thinking: false
+data:
+  source: xml
+  path: data/newseye_fr_ocr/split
+  unit: region
+  min_chars: 2
+  prompt: Transcribe all the text in this part of a newspaper page, line by line.
+    Keep the original spelling.
+  char_map:
+    "â\x80\x94": —
+    "â\x80¢": •
+    "â\x96 ": ■
+    "â\x80\x9E": „
+    "â\x84¢": ™
+    "â\x82¬": €
+    "â\x80\x93": –
+    "â\x80\x99": ’
+    "â\x80\x9C": “
+    "â\x80\x9D": ”
+    "â\x80\x98": ‘
+    "â\x80¦": …
+  max_image_size: 1536
+  subset_seed: 1
+  max_train_samples: 3000
+predict:
+  max_new_tokens: 1024
+  quantization: none
+  unicode_normalize: NFC
+  retry_loops:
+    no_repeat_ngram_size: 12
+training:
+  output_dir: experiments/runs/pilots/news_regions__n3000
+  num_train_epochs: 3
+  learning_rate: 0.0001
+  lr_scheduler_type: cosine
+  warmup_steps: 0.05
+  logging_steps: 5
+  save_strategy: 'no'
+  dataloader_num_workers: 4
+  per_device_train_batch_size: 1
+  gradient_accumulation_steps: 8
+  seed: 1
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: preset:language+vision

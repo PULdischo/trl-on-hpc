@@ -1,3 +1,7 @@
+---
+use_cases: [M1, M2, N3]
+---
+
 # Walkthrough: a transcription model from eScriptorium or CHURRO
 
 This walkthrough follows one example from start to finish. Say you transcribe
@@ -170,8 +174,10 @@ If the result isn't good enough, transcribe more pages (results kept improving u
 
 See [Use the fine-tuned model](using-models.md). A page-level model transcribes a folder
 of page images with `--images`. A line-level model reads line images, so new documents
-must first be segmented into lines, for example in eScriptorium. Writing transcriptions
-back into ALTO or PAGE files for import into eScriptorium is not supported yet.
+must first be segmented into lines, for example in eScriptorium. `--xml` then fills in
+the text of every line of an ALTO or PAGE export, ready to import back into eScriptorium:
+see [Correct in eScriptorium and train again](escriptorium.md). For thousands of pages,
+see [Transcribe a whole collection](whole-collection.md).
 
 ## Route B: no transcriptions yet, start from CHURRO-DS
 

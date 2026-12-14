@@ -1,3 +1,7 @@
+---
+use_cases: [M1, M2, M3, M4, M5, M6, M7, M8, M9, N4, N6]
+---
+
 # Fine-tune, use a specialist, or call an API?
 
 Before you transcribe hundreds of pages to train a model, find out whether you need to.
@@ -10,9 +14,14 @@ This page sums up what our experiments found. The numbers behind each step are i
 | Your material | Start with | Fine-tune when |
 |---|---|---|
 | **Unusual transcription conventions**: diplomatic transcription, special letters (MUFI), abbreviation marks you want kept | fine-tuning on your own lines | from the start: 8 transcribed pages beat every frontier model on Old Norse |
-| **Ordinary but difficult handwriting** in a language the big models know (17th-century Dutch, early-modern Spanish) | a frontier model, if you may send the material to an API | the material can't leave the cluster, there is too much to pay for per page, or you need a model that won't change; then fine-tune **CHURRO-3B** on about 500 pages |
+| **Ordinary but difficult handwriting** in a language the big models know (17th-century Dutch, early-modern Spanish, [19th-century English letters](../case-studies/english-cursive.md)) | a frontier model, if you may send the material to an API | the material can't leave the cluster, there is too much to pay for per page, or you need a model that won't change; then fine-tune **CHURRO-3B** on about 500 pages |
 | **Print** | CHURRO-3B or a frontier model with 3 examples | you want the spelling as printed: untrained models modernize it. 179 pages of 1834 Icelandic Fraktur cut errors 13-fold, to under 1% |
 | **Lines** already segmented in eScriptorium or Transkribus | fine-tuning on lines | 1,000 lines (about 35 pages) gets a model level with the best frontier model on medieval French |
+| **A script the big models barely read** (Syriac in our tests) | fine-tuning, on lines or columns | from the start: 400 Syriac columns gave CER 0.11, five times better than the best frontier model ([case study](../case-studies/non-latin-scripts.md)) |
+| **A language in another language's script** (Aljamiado: Spanish in Arabic script) | fine-tuning on your own lines | from the start: the frontier models read it as Arabic (CER 0.39); 1,000 lines gave 0.10 ([case study](../case-studies/aljamiado.md)) |
+| **Arabic or Chinese manuscripts** | a frontier model, or CHURRO-3B if the material can't leave the cluster | the material can't leave the cluster and CHURRO-3B reads it poorly; 500 pages were not enough to catch up with the frontier models |
+| **Printed books in Arabic script** | a frontier model; PaddleOCR-VL-1.8 if the material can't leave the cluster | you have a few hundred corrected pages of the same books: 127 pages from other books halved the error but stayed well behind the frontier models ([case study](../case-studies/arabic-print.md)) |
+| **Newspapers** and other dense multi-column pages | segmenting the page into regions, then any model | you want the last few percent: 500 regions beat every frontier model ([case study](../case-studies/newspapers.md)) |
 
 ## Step by step
 
