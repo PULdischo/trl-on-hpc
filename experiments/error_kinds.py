@@ -101,6 +101,8 @@ def analyse(ds: str, arms: list[tuple[str, str]]) -> list[dict]:
             "dataset": ds, "model": label, "items": d["items"], "runaways": d["skipped_runaway"],
             "ref_words": d["ref_words"],
             "invisible_per_1000": per_k(len(inv)),
+            # per 1,000 reference words the model did transcribe: a word it left out can't be substituted
+            "invisible_per_1000_read": round(1000 * len(inv) / max(words - d["deletions"], 1), 1),
             "more_expected_pct": round(100 * sum(s["delta"] > 0 for s in clean) / len(clean)) if clean else None,
             "clean_pairs": len(clean),
             "names_per_1000": per_k(len(names)),
@@ -117,7 +119,7 @@ def analyse(ds: str, arms: list[tuple[str, str]]) -> list[dict]:
 
 def main() -> None:
     rows = [r for ds, arms in DATASETS.items() for r in analyse(ds, arms)]
-    cols = ["model", "items", "runaways", "invisible_per_1000", "more_expected_pct", "clean_pairs", "names_per_1000",
+    cols = ["model", "items", "runaways", "invisible_per_1000", "invisible_per_1000_read", "more_expected_pct", "clean_pairs", "names_per_1000",
             "garble_per_1000", "normalization_per_1000", "archaizing_per_1000", "added_per_1000",
             "dropped_per_1000", "hallucinated"]  # fmt: skip
     for ds in DATASETS:

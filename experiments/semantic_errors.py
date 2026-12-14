@@ -107,7 +107,12 @@ def main(
     import misnomer
     from churro import to_text  # CHURRO-3B answers in XML
 
+    from misnomer.models import Embedder, LMScorer
+    from misnomer.scorer import _build_dictionary, _score_with_models
+
     cfg = misnomer.ScorerConfig(device=device, use_multilingual_embedder=multilingual, dictionary_lang=dictionary)
+    # misnomer.score() reloads both models on every call; load them once (as misnomer.score_batch does).
+    lm, embedder, spell = LMScorer(cfg), Embedder(cfg), _build_dictionary(cfg)
     for path in files:
         recs = [r for r in map(json.loads, path.open()) if not r.get("error")]
         if same_as:
@@ -132,7 +137,7 @@ def main(
             pieces = _chunks(pred, ref)
             flagged = 0
             for piece_pred, piece_ref in pieces:
-                rep = misnomer.score(piece_pred, piece_ref, config=cfg)
+                rep = _score_with_models(piece_pred, piece_ref, lm, embedder, cfg, None, spell)
                 flagged += _add(totals, examples, subs, rep, r["index"])
             totals["hallucinated"] += flagged * 2 >= len(pieces)  # most of the page
         _report(path, totals, examples, subs, cfg, multilingual, dictionary, same_as, t0)
