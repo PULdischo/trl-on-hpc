@@ -39,13 +39,18 @@ editing. GPU work runs elsewhere, as Slurm jobs.
 
 ## Step 2: Install the software (once)
 
-Work in your scratch folder, because your home folder is too small for models. On Adroit
-it is `/scratch/network/<YourNetID>`; on Della, `/scratch/gpfs/<YourNetID>`.
+Work in your scratch folder, because your home folder is too small for models.
+
+- **Adroit:** `/scratch/network/<YourNetID>`.
+- **Della:** a folder under your faculty sponsor's, `/scratch/gpfs/<PI>/<YourFolder>`,
+  for example `/scratch/gpfs/MM4/jsmith`. Create it once with
+  `mkdir /scratch/gpfs/<PI>/<YourFolder>`. Some older accounts have
+  `/scratch/gpfs/<YourNetID>` instead.
 
 Run these commands on the login node:
 
 ```bash
-cd /scratch/network/$USER          # Della: cd /scratch/gpfs/$USER
+cd /scratch/network/$USER          # Della: cd /scratch/gpfs/<PI>/<YourFolder>
 git clone https://github.com/PULdischo/trl-on-hpc.git
 cd trl-on-hpc
 bash setup.sh
@@ -53,7 +58,9 @@ source ~/.bashrc
 conda activate trl
 ```
 
-`setup.sh` moves the conda, pip and Hugging Face caches to scratch, so downloads don't
+`setup.sh` finds your scratch folder from where you cloned the repo. If it picks the
+wrong one, name it: `bash setup.sh --pi <PI> --name <YourFolder>` on Della, or
+`bash setup.sh --scratch <folder>` anywhere. It moves the conda, pip and Hugging Face caches to scratch, so downloads don't
 fill your home folder, and creates a conda environment called `trl` from
 `environment.yml`. This takes 10–15 minutes. The first `import torch` can take several
 more minutes, because the scratch file system is slow to read many small files for the

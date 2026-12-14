@@ -31,10 +31,10 @@ In eScriptorium, open the document, select the new pages, and click *Export*. Ch
 The pages have lines but no text yet, and that is fine.
 
 Copy the export to the cluster and unzip it. Run this on your own computer, replacing
-`<YourNetID>` with your NetID:
+`<YourNetID>` with your NetID and the path with your scratch folder:
 
 ```bash
-scp export_new_pages.zip <YourNetID>@della.princeton.edu:/scratch/gpfs/<YourNetID>/trl-on-hpc/data/
+scp export_new_pages.zip <YourNetID>@della.princeton.edu:/scratch/gpfs/<PI>/<YourFolder>/trl-on-hpc/data/
 ```
 
 Then, on the cluster:

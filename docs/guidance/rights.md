@@ -43,7 +43,7 @@ cluster, and scoring frontier models is optional.
 how the folder was created. Make your data folder readable by you only:
 
 ```bash
-chmod -R go-rwx /scratch/gpfs/<YourNetID>/trl-on-hpc/data/<collection>
+chmod -R go-rwx /scratch/gpfs/<PI>/<YourFolder>/trl-on-hpc/data/<collection>
 ```
 
 Replace `<YourNetID>` with your NetID and `<collection>` with the folder name. For a

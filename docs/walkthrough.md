@@ -54,13 +54,13 @@ Upload the zip file with the *Files* app on [mydella](https://mydella.princeton.
 [myadroit](https://myadroit.princeton.edu), or run this on your own computer:
 
 ```bash
-scp export_doc12_letters_alto.zip <YourNetID>@della.princeton.edu:/scratch/gpfs/<YourNetID>/trl-on-hpc/data/
+scp export_doc12_letters_alto.zip <YourNetID>@della.princeton.edu:/scratch/gpfs/<PI>/<YourFolder>/trl-on-hpc/data/
 ```
 
 Then unzip it on the cluster:
 
 ```bash
-cd /scratch/gpfs/$USER/trl-on-hpc
+cd /scratch/gpfs/<PI>/<YourFolder>/trl-on-hpc
 unzip data/export_doc12_letters_alto.zip -d data/letters
 ```
 

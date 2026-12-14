@@ -20,8 +20,8 @@ Each step takes a few minutes for a few hundred pages and needs no GPU.
 **Prerequisites**
 
 - The environment from [Get started](getting-started.md).
-- Your scans in a folder on scratch, for example `/scratch/gpfs/<YourNetID>/scans`.
-  Replace `<YourNetID>` with your Princeton NetID. Scratch has room for scans, and your
+- Your scans in a folder on scratch, for example `/scratch/gpfs/<PI>/<YourFolder>/scans` on Della.
+  Replace the path with your scratch folder (see [Get started](getting-started.md)). Scratch has room for scans, and your
   home folder does not.
 
 All commands run on a login or visualization node, or in an

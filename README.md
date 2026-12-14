@@ -33,10 +33,10 @@ What you get:
 
 ## Quick start
 
-On Della (or Adroit: `/scratch/network/$USER`), in your scratch folder:
+On Della, in your scratch folder under your faculty sponsor's (on Adroit, `/scratch/network/$USER`):
 
 ```bash
-cd /scratch/gpfs/$USER
+cd /scratch/gpfs/<PI>/<YourFolder>                           # e.g. /scratch/gpfs/MM4/jsmith
 git clone https://github.com/PULdischo/trl-on-hpc.git
 cd trl-on-hpc
 bash setup.sh && source ~/.bashrc && conda activate trl     # once, 10-15 minutes
