@@ -64,33 +64,30 @@ CER treats all errors alike. But a model that writes *house* for *horse* makes a
 different kind of error from one that writes *hcrse*: the first reads naturally and
 can slip past someone checking the transcription. We counted such substitutions with
 [misnomer](https://github.com/apjanco/misnomer). It aligns each answer with the
-transcription word by word. It marks a substituted word SEMANTIC when the wrong word is
-close in meaning to the right one, and OBVIOUS when it is not.
+transcription word by word and labels each substituted word. A real word in place of the
+right one (misnomer's SEMANTIC and OBVIOUS labels) is what [Fine-tuning and the kinds of
+errors](../guidance/kinds-of-errors.md) calls an *invisible error*. That page explains the
+method and compares these results with other material.
 
-On whole pages, a different reading order also produces substitutions: words end up
-paired with unrelated words. The *clear* column leaves those out. It keeps a SEMANTIC
-substitution only if it is not part of a run of three or more, and it drops pairs that
-differ only in case or punctuation (*a.m* / *AM*).
-
-| Model | semantic, per 1,000 words | clear, per 1,000 words | obvious, per 1,000 words |
+| Model | Invisible errors per 1,000 words | Names swapped per 1,000 words | Words missing |
 |---|---|---|---|
-| Qwen3-VL-8B, untrained | 93 | 42 | 17 |
-| Qwen3-VL-8B + 100 pages | 102 | 45 | 23 |
-| CHURRO-3B | 62 | 28 | 15 |
-| Qwen3-VL-8B + 500 pages | 69 | 34 | 14 |
-| Claude Opus 5.5 | 22 | 11 | 2 |
-| Gemini 3.1 Pro | 28 | 13 | 3 |
-| GPT-6.2 | 29 | 14 | 3 |
+| Qwen3-VL-8B, untrained | 97 | 14.4 | 12.4% |
+| Qwen3-VL-8B + 100 pages | 100 | 14.9 | 12.7% |
+| CHURRO-3B | 68 | 8.8 | 8.6% |
+| Qwen3-VL-8B + 500 pages | 72 | 9.3 | 3.5% |
+| Claude Opus 5.5 | **18** | **1.8** | **1.5%** |
+| Gemini 3.1 Pro | 22 | 4.1 | 1.7% |
+| GPT-6.2 | 25 | 4.5 | 3.2% |
 
-Here are some of the 500-page model's clear substitutions, as transcription → model:
+Here are some of the 500-page model's substitutions, as transcription → model:
 *Miss* → *Mrs*, *getting* → *settling*, *cheery* → *charming*, *drawer* → *trunk*,
-*floes* → *floor*.
+*expended* → *evaporated*, and names: *JDHooker* → *Huxley*, *Duniway* → *Dunning*.
 
 The frontier models also corrected the writers' spelling: *intellegence* →
 *intelligence*, *helpleess* → *helpless*.
 
-The "clear" count still includes some pairs of unrelated words, so read it as a
-comparison between models, not as an exact count.
+On whole pages, a different reading order also pairs unrelated words, so read these
+numbers as a comparison between models, not as exact counts.
 
 ## What this shows
 

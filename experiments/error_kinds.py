@@ -12,22 +12,30 @@ Enough" (Computational Humanities Research 2027), measured the way that article 
 - garble, silent normalization, fake authenticity (misnomer's ARCHAIZING) and numbers,
   per 1,000 words
 - names: invisible substitutions of a capitalized word that is not the first of its text
-- words added and words left out, per 1,000 words; answers misnomer judges hallucinated
+- omissions: answers with less than half the reference's words ("short"), and the share
+  of reference words missing over all pages. Short pages and runaways (more than twice the
+  reference) are left out of the rates above: aligning a few words against a whole page,
+  or a loop against it, gives meaningless substitutions.
+- answers misnomer judges hallucinated
 
 Pairs that at least half of the models on a dataset share are taken to be errors in the
 reference and left out, as in the article (5 of its 10 systems).
 
-    python experiments/error_kinds.py            # prints the tables, writes error_kinds.csv
+    python experiments/error_kinds.py            # our experiments: prints the tables, writes error_kinds.csv
+    python experiments/error_kinds.py predictions/before.misnomer.json predictions/after.misnomer.json
 """
 
 from __future__ import annotations
 
 import csv
 import json
+import sys
 from collections import Counter
 from pathlib import Path
 
 EXP = Path(__file__).resolve().parent
+sys.path.insert(0, str(EXP.parent))
+from churro import to_text  # noqa: E402  CHURRO-3B answers in XML
 P = EXP / "predictions"
 
 # dataset -> [(label, misnomer file)], in the order to print
@@ -76,33 +84,55 @@ def _key(s: dict) -> tuple:
     return s["index"], s["reference"].casefold(), s["predicted"].casefold()
 
 
+def _words(s: str) -> int:
+    return len(s.split())
+
+
+def _pages(d: dict) -> dict:
+    """Per scored item: (reference words, answer words, runaway?), as semantic_errors.py chose them."""
+    recs = [json.loads(line) for line in open(EXP.parent / d["file"])]
+    recs = [r for r in recs if not r.get("error")]
+    if d.get("same_as"):
+        keep = {json.loads(line)["index"] for line in open(EXP.parent / d["same_as"])}
+        recs = [r for r in recs if r["index"] in keep]
+    out = {}
+    for r in recs:
+        pred, ref = " ".join(to_text(r.get("prediction") or "").split()), " ".join(r["reference"].split())
+        if ref:
+            out[r["index"]] = (_words(ref), _words(pred), len(pred) > 2 * len(ref))
+    return out
+
+
 def analyse(ds: str, arms: list[tuple[str, str]]) -> list[dict]:
     data = []
     for label, stem in arms:
-        f = P / f"{stem}.misnomer.json"
+        f = Path(stem) if stem.endswith(".misnomer.json") else P / f"{stem}.misnomer.json"
         if f.exists():
             d = json.loads(f.read_text())
             if "substitutions_all" in d:
-                data.append((label, d))
+                data.append((label, d, _pages(d)))
     if not data:
         return []
-    shared = Counter(k for _, d in data for k in {_key(s) for s in d["substitutions_all"]})
+    shared = Counter(k for _, d, _ in data for k in {_key(s) for s in d["substitutions_all"]})
     suspect = {k for k, n in shared.items() if len(data) >= 4 and n * 2 >= len(data)}  # reference probably wrong
     rows = []
-    for label, d in data:
-        words = max(d["ref_words"], 1)
-        subs = [s for s in d["substitutions_all"] if _key(s) not in suspect]
+    for label, d, pages in data:
+        short = {i for i, (rw, pw, run) in pages.items() if not run and pw < rw / 2}
+        runaway = {i for i, (_, _, run) in pages.items() if run}
+        ok = set(pages) - short - runaway
+        words = max(sum(pages[i][0] for i in ok), 1)
+        ref_all = max(sum(rw for rw, _, _ in pages.values()), 1)
+        missing = sum(max(rw - pw, 0) for rw, pw, run in pages.values() if not run)
+        subs = [s for s in d["substitutions_all"] if _key(s) not in suspect and s["index"] in ok]
         inv = [s for s in subs if s["type"] in INVISIBLE]
         clean = [s for s in inv if s["delta"] is not None and (s["anchor"] is None or s["anchor"] >= 0.25)]
         names = [s for s in clean if s["reference"][:1].isupper() and (s["context_words"] or 0) > 0]
         per_k = lambda n: round(1000 * n / words, 1)  # noqa: E731
         kinds = Counter(s["type"] for s in subs)
         rows.append({
-            "dataset": ds, "model": label, "items": d["items"], "runaways": d["skipped_runaway"],
-            "ref_words": d["ref_words"],
+            "dataset": ds, "model": label, "items": len(pages), "scored": len(ok), "runaways": len(runaway),
+            "short": len(short), "words_missing_pct": round(100 * missing / ref_all, 1), "ref_words": words,
             "invisible_per_1000": per_k(len(inv)),
-            # per 1,000 reference words the model did transcribe: a word it left out can't be substituted
-            "invisible_per_1000_read": round(1000 * len(inv) / max(words - d["deletions"], 1), 1),
             "more_expected_pct": round(100 * sum(s["delta"] > 0 for s in clean) / len(clean)) if clean else None,
             "clean_pairs": len(clean),
             "names_per_1000": per_k(len(names)),
@@ -111,18 +141,20 @@ def analyse(ds: str, arms: list[tuple[str, str]]) -> list[dict]:
             "normalization_per_1000": per_k(kinds["NORMALIZATION"]),
             "archaizing_per_1000": per_k(kinds["ARCHAIZING"]),
             "numbers_per_1000": per_k(kinds["NUMERIC"]),
-            "added_per_1000": per_k(d["insertions"]), "dropped_per_1000": per_k(d["deletions"]),
             "hallucinated": d["hallucinated"], "reference_suspect_pairs": len(suspect),
         })  # fmt: skip
     return rows
 
 
 def main() -> None:
-    rows = [r for ds, arms in DATASETS.items() for r in analyse(ds, arms)]
-    cols = ["model", "items", "runaways", "invisible_per_1000", "invisible_per_1000_read", "more_expected_pct", "clean_pairs", "names_per_1000",
-            "garble_per_1000", "normalization_per_1000", "archaizing_per_1000", "added_per_1000",
-            "dropped_per_1000", "hallucinated"]  # fmt: skip
-    for ds in DATASETS:
+    datasets = DATASETS
+    if sys.argv[1:]:  # your own files, compared as one dataset
+        datasets = {"your files": [(Path(f).name.removesuffix(".misnomer.json"), f) for f in sys.argv[1:]]}
+    rows = [r for ds, arms in datasets.items() for r in analyse(ds, arms)]
+    cols = ["model", "items", "scored", "runaways", "short", "words_missing_pct", "invisible_per_1000",
+            "more_expected_pct", "clean_pairs", "names_per_1000", "garble_per_1000", "normalization_per_1000",
+            "archaizing_per_1000", "hallucinated"]  # fmt: skip
+    for ds in datasets:
         sel = [r for r in rows if r["dataset"] == ds]
         if not sel:
             continue
@@ -130,7 +162,7 @@ def main() -> None:
         print("  ".join(f"{c[:14]:>14s}" for c in cols))
         for r in sel:
             print("  ".join(f"{str(r[c])[:14]:>14s}" for c in cols))
-    if rows:
+    if rows and not sys.argv[1:]:
         with open(EXP / "error_kinds.csv", "w", newline="") as f:
             w = csv.DictWriter(f, fieldnames=list(rows[0]))
             w.writeheader()
