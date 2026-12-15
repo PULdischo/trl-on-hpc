@@ -62,10 +62,14 @@ DATASETS = {
         ("untrained", "dutch_archive/qwen3vl8b_n0"), ("+50 pages", "dutch_archive/qwen3vl8b_n50"),
         ("+100 pages", "dutch_archive/qwen3vl8b_n100"), ("+500 pages", "dutch_archive/qwen3vl8b_n500"),
         ("CHURRO-3B", "dutch_archive/churro3b_n0"), ("CHURRO-3B +500", "dutch_archive/churro3b_n500")],
+    "Arabic book pages": [
+        ("untrained", "pilots/ar_print__n0"), ("+50 pages", "pilots/ar_print__n50"),
+        ("+127 pages", "pilots/ar_print__n127"), ("CHURRO-3B", "pilots/ar_print__churro3b"),
+        ("PaddleOCR-VL", "pilots/ar_print__paddleocr")],
 }  # fmt: skip
 API = {"Medieval French lines (CREMMA)": "cremma_lines", "French newspaper regions": "news_regions",
        "English cursive pages": "en_cursive", "English print pages": "en_print",
-       "Spanish handwriting pages": "es_handwriting", "Dutch archive pages": "dutch_archive"}  # fmt: skip
+       "Spanish handwriting pages": "es_handwriting", "Dutch archive pages": "dutch_archive", "Arabic book pages": "ar_print"}  # fmt: skip
 FRONTIER = [("Claude Opus 5.5", "claude-opus-5-5"), ("Gemini 3.1 Pro", "gemini-3.1-pro-preview"),
             ("GPT-6.2", "gpt-6.2-sol")]  # fmt: skip
 for ds, folder in API.items():
