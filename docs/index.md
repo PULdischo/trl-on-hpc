@@ -58,6 +58,8 @@ experience: the [walkthrough](walkthrough.md) explains each step.
   [how much data and time](guidance/how-much-data.md) it takes and
   [which model](guidance/choosing-a-model.md) to start from.
 - **Want to see results on real collections?** Read the [case studies](case-studies/index.md).
+- **How do these results compare with published research?** See
+  [what the field has found](guidance/related-work.md).
 - **Wondering why this uses TRL?** See [Why TRL?](why-trl.md)
 
 ## How it works

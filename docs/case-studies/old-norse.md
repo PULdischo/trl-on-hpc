@@ -12,7 +12,7 @@ abbreviation marks, MUFI letters such as ꝼ ꝛ ⁊, and private-use characters
 **In short:** 8 transcribed pages (423 lines) were enough for Qwen3-VL-8B to beat every
 frontier model, mostly by learning the special characters and abbreviation marks. More
 lines from related transcriptions brought the error rate down to 0.10. A manuscript the
-model had never seen remained about three times harder.
+model had never seen remained about twice as hard.
 
 - **Training:** 423 lines from 8 pages of AM 242 fol and AM 334 fol.
 - **Testing:** 212 lines from other pages of the same two manuscripts, and

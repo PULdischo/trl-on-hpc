@@ -70,3 +70,10 @@ This page sums up what our experiments found. The numbers behind each step are i
   them consistently and expect to need more data, or work on lines.
 - **API refusals and changes.** Gemini refused 12 of 60 public-domain printed pages as
   copyrighted. "Preview" models disappear. A fine-tuned model stays the same.
+
+## How this compares with published work
+
+Most of these findings agree with other studies of text recognition; a few qualify them,
+and some have not been tested elsewhere. A small conventional recognizer such as kraken can
+match a fine-tuned VLM when your pages are already segmented into lines. See
+[What the field has found](related-work.md).
