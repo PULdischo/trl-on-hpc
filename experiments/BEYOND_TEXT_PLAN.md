@@ -159,7 +159,9 @@ This tests the "compact recognizer first, VLM when needed" step of the Kiessling
 **Results so far (2026-12-16, `experiments/compact_recognizers.csv`).** Medieval French, 9,500 training
 lines, 836 test lines, from scratch: kraken vgsl CER 0.070 (median 0.056), PP-OCRv6 small 0.074 (0.056),
 vs Qwen3-VL-8B + 10k lines 0.060 (0.035), Qwen2.5-VL-3B + 10k 0.064 (0.039). PP-OCRv6 trained in about
-38 min and read 29 lines/s one at a time (VLMs ~4.5 batched). Old Norse running.
+38 min and read 29 lines/s one at a time (VLMs ~4.5 batched). Old Norse, 6,242 lines: PP-OCRv6 0.121
+(median 0.082) vs Qwen3-VL-8B 0.096 (0.079); 21 vs 1.0 lines/s. kraken vgsl cancelled on Old Norse: full-
+resolution crops (~5,200 px wide) made epochs take 1.7 h. Next: start from pretrained recognizers.
 
 ## Site changes
 

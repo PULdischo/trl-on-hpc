@@ -247,6 +247,23 @@ existing line segmentation, a conventional recognizer such as kraken is a fair b
 run before fine-tuning a VLM. VLMs earn their cost when you need whole pages without
 segmentation, or a script no line model covers.
 
+**Our own test.** We trained kraken 7's default recognizer and PP-OCRv6 (small) from
+scratch on exactly the line crops and texts our VLM adapters were trained on, and scored them
+the same way (character error rate over all test lines; median line in brackets):
+
+| Lines | kraken default | PP-OCRv6 small | best fine-tuned VLM |
+|---|---|---|---|
+| Medieval French (CREMMA), 9,500 training lines, 836 test | 0.070 (0.056) | 0.074 (0.056) | 0.060 (0.035), Qwen3-VL-8B |
+| Old Norse (Bifrost, OICEN), 6,242 training lines, 449 test | – | 0.121 (0.082) | 0.096 (0.079), Qwen3-VL-8B |
+
+The VLMs were ahead, by about a fifth on medieval French and on Old Norse overall, though on a
+typical Old Norse line the two were nearly level. PP-OCRv6 trained in 38 minutes (French) and
+about 2 hours (Old Norse) on one GPU, and read 21–29 lines a second one at a time, against
+1–4.5 for the VLMs in batches. Unlike Kiessling, we did not start from a pretrained recognizer,
+which should narrow the gap. kraken's default recognizer could not finish on Old Norse: it
+reads each line at full resolution, and these crops are about 5,000 px wide (epochs took over
+1.5 hours).
+
 ## Fine-tuning and transfer
 
 ### Which part of the model to train (finding 9)
@@ -450,8 +467,8 @@ Experiments that would fill gaps the literature leaves, and that this project co
 
 1. **Lines vs pages** on the same collection with the same transcription budget.
 2. **A kraken or PP-OCRv6 baseline** next to every VLM result where line segmentation
-   exists, starting with Old Norse, Aljamiado and Arabic print (under way for medieval
-   French and Old Norse lines).
+   exists: done for medieval French and Old Norse lines (above); Aljamiado and Arabic print
+   remain, as does starting from a pretrained recognizer.
 3. **Which part to train** on a script the model already reads well, to test the
    contrary Arabic result.
 4. **Plausible-word and name errors along a learning curve**, with a second auditing model
