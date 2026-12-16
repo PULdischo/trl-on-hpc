@@ -268,6 +268,16 @@ To leave the pages out, add `exclude: checks/<config>__train__exclude.txt` to th
 data section (or to one source). The list is recorded in `training_data.json`.
 It checks pages and regions, not single lines.
 
+/// warning | Look for invisible characters too
+The checker compares the text with the image, so it cannot see characters that are not
+printed. Transcriptions typed into web forms or word processors often carry runs of
+non-breaking spaces (U+00A0), zero-width spaces or tabs. A model learns to write them, and
+in our [GAM case study](case-studies/gam.md#what-went-wrong-first-invisible-text-in-the-training-data)
+it then ran to the token limit on up to 1 page in 8. Replace them before training, for
+example with `text.replace("\xa0", " ").replace("\u200b", "")`, and collapse long runs of
+spaces and blank lines.
+///
+
 ## Next steps
 
 - [How much data and time](guidance/how-much-data.md) gives measured learning curves, so

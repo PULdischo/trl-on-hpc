@@ -86,6 +86,16 @@ These are summed up, with the case studies, in the [decision guide](decide.md).
        updated without notice, and "preview" models disappear.
 4. **Use `retry_loops`** with local models on whole pages. Loops are the main
    way they fail.
+5. **Try two or three models on the same 20–50 pages, and read the results by kind of
+   error.** That is also van Strien's advice for re-OCR projects, where compute now costs
+   about $0.002 a page and "staff time, pipeline building, and quality checking remain the
+   real costs" ([February 2026](https://danielvanstrien.xyz/posts/2026/re-ocr-collections/)).
+   A single headline score can mislead: on a benchmark of old scans, checks that reward
+   leaving boilerplate out ranked a model that dropped text above one that read the page
+   more completely ([July 2026](https://danielvanstrien.xyz/posts/2026/ocr-old-scans/)).
+   For dense historical print, "no model is clearly best"
+   ([November 2026](https://danielvanstrien.xyz/posts/2026/ocr-cost-trend/)). See
+   [Fine-tuning and the kinds of errors](kinds-of-errors.md).
 
 ## Compare frontier models on your own pages
 

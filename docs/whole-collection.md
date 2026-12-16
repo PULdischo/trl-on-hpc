@@ -44,6 +44,16 @@ To estimate your collection, multiply:
   30 lines take about 66,000 s, or **18 GPU-hours**.
 - **Page-level model:** pages × 27 s. The same 10,000 pages take about **75 GPU-hours**.
 
+/// tip | Run the model better before you look for a cheaper one
+Daniel van Strien timed eight open OCR models on the same 850 pages
+([November 2026](https://danielvanstrien.xyz/posts/2026/ocr-cost-trend/)). Reading 1,000
+pages fell from $0.51 with an April 2025 model to $0.095 with LightOnOCR-3-0.8B. But for one
+model, running it better (a vLLM server kept busy, pages fitted to 2,048 px, a faster GPU)
+cut the cost about four times, more than switching to the newest model did. Full-size scans
+cost 1.3–4.2 times more than fitted ones. Our scripts use Transformers, not vLLM, so the
+times above are not the fastest these models can run.
+///
+
 Better still, measure your own speed: run one job on a folder of 100 of your pages, and
 divide its run time by 100. The progress bar at the end of the job's log in `logs/` shows
 the run time.
@@ -134,6 +144,16 @@ each job `--shard 3/8` (this job takes every 8th file, starting with the 3rd).
 
 You can't read 10,000 pages, but you can find the ones most worth reading:
 
+- **Blank pages.** Models invent text for blank pages: in van Strien's test, one answered 24
+  blank pages with "The quick brown fox", another wrote made-up tables
+  ([ocr-cost-trend](https://danielvanstrien.xyz/posts/2026/ocr-cost-trend/)). `--verify`
+  asks whether the page has text at all (`has_text`); check the pages where it says no
+  before you keep their transcription. The same small model can also sort pages before you
+  transcribe them: in the GAM project, its answer to "Is this page a printed form?" separated
+  form pages from the rest with an AUROC of 0.93 on 818 pages (judged against the pages where
+  the project's own pipeline had found form questions), enough to send forms to a different
+  prompt. `verify.py` does not ask page-type questions yet.
+
 - **Loops and cut-offs.** The `.jsonl` files mark every answer that hit `max_new_tokens`.
   Find them with:
 
@@ -142,7 +162,12 @@ You can't read 10,000 pages, but you can find the ones most worth reading:
     ```
 
     Compare the count with what you saw on your test split. Many more on line-level output
-    usually means `max_new_tokens` is too low for your longest lines.
+    usually means `max_new_tokens` is too low for your longest lines. Each such answer is
+    also marked `"loop"` or not. The two need different fixes: "A looped page needs a retry
+    or a different model. A cut-off page needs a higher limit"
+    ([van Strien, 2026](https://danielvanstrien.xyz/posts/2026/ocr-loop-checks/), where 19 of
+    26 OCR models looped on at least one of 2,165 pages). Retry loops with `retry_loops`; send
+    cut-off pages through again with a higher `max_new_tokens`.
 
 - **Hallucinated or missing text.** Add `--verify` to the command in Step 2, and each
   page is checked against its image. See

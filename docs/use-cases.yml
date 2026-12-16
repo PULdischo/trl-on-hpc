@@ -100,3 +100,9 @@ needs:
     looks_like: Checking whether Claude, Gemini or GPT, or Transkribus, already read your material well enough.
     status: covered
     gap: Transkribus and Kraken not compared yet.
+
+  - id: N7
+    title: Output other than plain text
+    looks_like: JSON fields from forms or receipts, tables as HTML, answers to questions about a page; keeping those abilities after fine-tuning for transcription.
+    status: partial
+    gap: What fine-tuning for transcription does to other abilities is measured; fine-tuning for forms, classification and field extraction is not tested yet.

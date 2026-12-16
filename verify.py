@@ -162,7 +162,7 @@ def evaluate(records: list[dict]) -> dict:
     recs = [r for r in records if "cer" in r and "p_loop" in r]
     if not recs:
         return {}
-    loop = [bool(r["hit_max_new_tokens"] and looks_like_loop(r["prediction"])) for r in recs]
+    loop = [bool(r["hit_max_new_tokens"] and looks_like_loop(r["prediction"], n_tokens=r.get("tokens"))) for r in recs]
     bad = [r["cer"] > BAD_CER for r in recs]
     worst = [max(r["p_loop"], r["p_extra"], r["p_omission"]) for r in recs]
     return {

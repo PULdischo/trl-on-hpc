@@ -82,6 +82,7 @@ nav:
   - guidance/how-much-data.md
   - guidance/choosing-a-model.md
   - guidance/kinds-of-errors.md
+  - guidance/beyond-plain-text.md
   - guidance/languages.md
   - guidance/conventions.md
   - guidance/rights.md
@@ -97,6 +98,7 @@ nav:
   - case-studies/aljamiado.md
   - case-studies/english-cursive.md
   - case-studies/arabic-print.md
+  - case-studies/gam.md
 - Reference:
   - reference/config.md
   - reference/troubleshooting.md

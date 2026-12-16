@@ -69,6 +69,12 @@ characters are compressed to tell two cases apart
     Answers that end in a loop are generated again with that setting; all other answers
     are left alone.
 
+- A **whitespace loop** writes spaces or other invisible characters until the token limit.
+  They are stripped from the saved answer, which then looks short rather than repetitive. An
+  answer that reached the limit with fewer than one visible character for every two tokens
+  is counted as a loop and retried like the others. If you see many, look for invisible
+  characters in your training text (see [Check your training data](data.md#check-your-training-data-optional)).
+
 - A **cut-off** page is too long for the token limit. Raise `max_new_tokens`, or
   transcribe it by region (`unit: region`).
 

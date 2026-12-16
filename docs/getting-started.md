@@ -60,7 +60,7 @@ conda activate trl
 
 `setup.sh` finds your scratch folder from where you cloned the repo. If it picks the
 wrong one, name it: `bash setup.sh --pi <PI> --name <YourFolder>` on Della, or
-`bash setup.sh --scratch <folder>` anywhere. It moves the conda, pip and Hugging Face caches to scratch, so downloads don't
+`bash setup.sh --scratch <folder>` anywhere. It moves the conda, pip, uv and Hugging Face caches to scratch, so downloads don't
 fill your home folder, and creates a conda environment called `trl` from
 `environment.yml`. This takes 10–15 minutes. The first `import torch` can take several
 more minutes, because the scratch file system is slow to read many small files for the

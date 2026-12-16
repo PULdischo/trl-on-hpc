@@ -72,6 +72,13 @@ if ! grep -q "HF_HOME=" "$HOME/.bashrc"; then
 fi
 export HF_HOME="$SCRATCH/.cache/huggingface"
 
+# uv download cache on scratch too, for those who install with uv instead of conda: a single
+# torch install with its CUDA libraries is several GB and can fill a 50 GB home quota.
+if ! grep -q "UV_CACHE_DIR=" "$HOME/.bashrc"; then
+    echo "export UV_CACHE_DIR=$SCRATCH/.cache/uv" >> "$HOME/.bashrc"
+fi
+export UV_CACHE_DIR="$SCRATCH/.cache/uv"
+
 module load anaconda3/2026.7        # `module avail anaconda3` lists versions on your cluster
 if conda env list | grep -q "^trl "; then
     conda env update -n trl -f environment.yml --prune

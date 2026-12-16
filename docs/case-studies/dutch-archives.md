@@ -62,7 +62,9 @@ the example pages came from the training split.
   already made fewer errors than the general 8B model did after 500 pages. Fine-tuned on
   500 pages from this archive, its median error fell from 0.21 to 0.13, and no page
   failed; all 844 pages at a higher learning rate brought it to 0.12. That is the choice when the material cannot be sent to an API, or there is too
-  much of it to pay for per page.
+  much of it to pay for per page. The higher learning rate has a cost, though: at 5e-4 the
+  model lost its ability to return JSON or tables, which it kept at 1e-4
+  ([Beyond plain text](../guidance/beyond-plain-text.md)).
 - **On whole archival pages, the general model's problem is failing, not reading.**
   Qwen3-VL-8B's median page is not far behind (0.18 after 500 pages), but 1 in 5 pages
   came out wrong, mostly by repeating a phrase or a row of dashes until the token

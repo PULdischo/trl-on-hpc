@@ -1,0 +1,31 @@
+# Experiment 2 (GAM). Data and outputs live in the group-only gam_db folder, never in this repo.
+model:
+  name: Qwen/Qwen3-VL-8B-Instruct
+  quantization: none
+  chat_template_kwargs:
+    enable_thinking: false
+data:
+  source: folder
+  path: /scratch/gpfs/MM4/apjanco/gam_db/runs/trl/exp2/data
+  max_image_size: 1536
+  subset_seed: 1
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: preset:language+vision_mlp
+training:
+  output_dir: /scratch/gpfs/MM4/apjanco/gam_db/runs/trl/exp2/runs/qwen3vl8b_nall
+  num_train_epochs: 3
+  learning_rate: 0.0001
+  lr_scheduler_type: cosine
+  warmup_steps: 0.05
+  logging_steps: 5
+  save_strategy: 'no'
+  dataloader_num_workers: 4
+  per_device_train_batch_size: 1
+  gradient_accumulation_steps: 8
+predict:
+  max_new_tokens: 4096
+  retry_loops:
+    no_repeat_ngram_size: 12

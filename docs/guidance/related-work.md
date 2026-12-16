@@ -417,13 +417,41 @@ sending archival images to commercial APIs, or of whether a fine-tuned adapter m
 its training text. Our advice to keep restricted scans local follows from principle, not
 from measurement.
 
+## From practice: Daniel van Strien's posts
+
+Practitioner write-ups, not peer-reviewed, but with numbers and code, and close to what
+library and archive projects do. The ones that bear on this guide:
+
+- **Loops** ([December 2026](https://danielvanstrien.xyz/posts/2026/ocr-loop-checks/)): 19 of
+  26 OCR models looped on at least one of 2,165 pages. Compressing the last 500 characters
+  caught 736 of 749 looped pages, with 51 false flags in about 40,000 (thresholds tuned on the
+  same data). `predict.py` uses this check. See [finding 15](#loops-and-invented-text-finding-15).
+- **Cost** ([November 2026](https://danielvanstrien.xyz/posts/2026/ocr-cost-trend/)): open OCR
+  became about five times cheaper in 18 months ($0.095 per 1,000 pages with LightOnOCR-3-0.8B),
+  and running a model better saved more than switching models. Blank pages draw invented text
+  from several models.
+- **Reading benchmarks** ([July 2026](https://danielvanstrien.xyz/posts/2026/ocr-old-scans/)):
+  on old scans, the headline score and the score for transcribing the text rank models
+  differently, because some checks reward leaving text out.
+- **Re-OCR** ([February 2026](https://danielvanstrien.xyz/posts/2026/re-ocr-collections/)):
+  about $0.002 a page; test 2–3 models on 20–50 pages first; staff time is the real cost.
+- **Structured extraction** ([June 2026](https://danielvanstrien.xyz/posts/2026/nuextract-index-cards/)):
+  a 4B extraction model fine-tuned with LoRA on about 430 index cards rose from field F1 0.24
+  to 0.89. See [Beyond plain text](beyond-plain-text.md).
+- **Evaluation splits** ([May 2026](https://danielvanstrien.xyz/posts/2026/agent-race-traces/)):
+  a 22-point F1 gap between random and source-stratified splits for the same model.
+- **Patterns** ([*AI Patterns for GLAM*](https://danielvanstrien.xyz/ai-patterns-for-glam/)):
+  start with an off-the-shelf model and fine-tune only when evaluation shows the need;
+  when extending a community model, keep some of its original training examples in the mix.
+
 ## What is still open
 
 Experiments that would fill gaps the literature leaves, and that this project could run:
 
 1. **Lines vs pages** on the same collection with the same transcription budget.
 2. **A kraken or PP-OCRv6 baseline** next to every VLM result where line segmentation
-   exists, starting with Old Norse, Aljamiado and Arabic print.
+   exists, starting with Old Norse, Aljamiado and Arabic print (under way for medieval
+   French and Old Norse lines).
 3. **Which part to train** on a script the model already reads well, to test the
    contrary Arabic result.
 4. **Plausible-word and name errors along a learning curve**, with a second auditing model

@@ -47,7 +47,13 @@ This page sums up what our experiments found. The numbers behind each step are i
      use lines.
    - With 100 pages or fewer, add related public data (CHURRO-DS, HTR-United). In our
      Dutch runs, 1,000 CHURRO-DS pages cut the failed pages from 21 to 8.
-   - Fine-tuning CHURRO-3B on few pages, use a higher learning rate (`5e-4`).
+   - Fine-tuning CHURRO-3B on few pages, a higher learning rate (`5e-4`) helped
+     transcription, but it erased the model's other abilities (JSON, tables, questions about
+     documents). Keep `1e-4` if you will use the model for anything else; see
+     [Beyond plain text](beyond-plain-text.md).
+   - Clean the transcriptions first: invisible characters such as runs of non-breaking
+     spaces get learned too, and can make the model run to the token limit
+     ([GAM case study](../case-studies/gam.md#what-went-wrong-first-invisible-text-in-the-training-data)).
 6. **Score the fine-tuned model on the same test pages** and compare.
 7. **Before using it on other material, test it there too.** A model fine-tuned on one
    Dutch archive did *worse* than the untrained one on another; frontier models carried

@@ -96,8 +96,11 @@ def _distance(pred: str, ref: str) -> int:
         return prev[-1]
 
 
-def looks_like_loop(text: str, tail: int = 500, ratio: float = 0.3) -> bool:
-    """True if the end of an answer is highly repetitive (compresses to < 30% with zlib).
+def looks_like_loop(text: str, tail: int = 500, ratio: float = 0.3, n_tokens: int | None = None) -> bool:
+    """True if the end of an answer is highly repetitive (compresses to < 30% with zlib), or, given
+    the number of tokens generated, if the visible text is far too short for them (under one
+    character per two tokens): the model ended in a run of spaces or other whitespace, which
+    is stripped from the answer and so cannot be seen in it.
 
     Use it on answers that hit max_new_tokens to tell a repetition loop (retry, change decoding
     or the model) from a long page that was cut off (raise max_new_tokens). Check from
@@ -105,6 +108,8 @@ def looks_like_loop(text: str, tail: int = 500, ratio: float = 0.3) -> bool:
     """
     import zlib
 
+    if n_tokens is not None and len(text) < n_tokens / 2:
+        return True
     end = text[-tail:].encode()
     return len(end) >= 100 and len(zlib.compress(end, 9)) / len(end) < ratio
 
@@ -143,7 +148,7 @@ def _parse_shard(shard: str | None) -> tuple[int, int]:
 def _generate_with_retry(model, processor, formatter, batch, max_new_tokens, gen_kwargs, retry_kwargs):
     """Generate; answers that hit the token limit in a loop are generated again with retry_kwargs."""
     preds, n_tokens = generate(model, processor, formatter, batch, max_new_tokens, gen_kwargs)
-    looped = [j for j, (p, n) in enumerate(zip(preds, n_tokens)) if n >= max_new_tokens and looks_like_loop(p)]
+    looped = [j for j, (p, n) in enumerate(zip(preds, n_tokens)) if n >= max_new_tokens and looks_like_loop(p, n_tokens=n)]
     if retry_kwargs and looped:
         again, again_n = generate(model, processor, formatter, [batch[j] for j in looped], max_new_tokens,
                                   gen_kwargs | retry_kwargs)  # fmt: skip
@@ -291,7 +296,7 @@ def main(
                 capped = n_tokens[j] >= max_new_tokens
                 record = {"index": i + j, "prediction": pred, "tokens": n_tokens[j],
                           "retried": j in looped,
-                          "hit_max_new_tokens": capped, "loop": capped and looks_like_loop(pred)}  # fmt: skip
+                          "hit_max_new_tokens": capped, "loop": capped and looks_like_loop(pred, n_tokens=n_tokens[j])}  # fmt: skip
                 runaway += capped
                 loops += record["loop"]
                 if images is not None:

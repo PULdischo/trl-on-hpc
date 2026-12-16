@@ -105,6 +105,12 @@ at about 0.2 s per line per epoch on an A100, a little faster than the table abo
   and the "fit" columns in `results.csv` (pages under 5,000 characters), avoid this.
 - CER here is case- and whitespace-sensitive. NLS (in `results.csv`, as reported by
   CHURRO) ignores both.
+- **How you split matters as much as how much you train.** A random split puts pages of the
+  same document, hand or volume on both sides, and scores look better than they will be on
+  new material. On one classification task, the same baseline model scored 22 F1 points
+  higher on a random split than on a split by source
+  ([van Strien, May 2026](https://danielvanstrien.xyz/posts/2026/agent-race-traces/)). Our
+  case studies split by inventory number, folder or manuscript where the data allows it.
 
 ## Next steps
 
